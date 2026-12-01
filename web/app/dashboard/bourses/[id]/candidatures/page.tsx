@@ -8,7 +8,7 @@ import {
 } from "@/app/lib/mock-data";
 import { boursesApi } from "@/app/lib/api";
 import { 
-  ArrowLeft, CheckCircle2, XCircle, Users, CheckSquare, Square, Search, ChevronDown, Sparkles, RefreshCw
+  ArrowLeft, CheckCircle2, XCircle, Users, CheckSquare, Square, Search, ChevronDown, Sparkles, RefreshCw, Send
 } from "lucide-react";
 import {
   Dialog,
@@ -195,6 +195,13 @@ export default function CandidaturesPage({ params }: { params: Promise<{ id: str
               </p>
             </div>
           </div>
+          <Link
+            href={`/dashboard/diffusion?bourse=${bourse.id}`}
+            className="inline-flex items-center gap-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 px-3.5 py-2 text-sm font-semibold text-white transition-all shrink-0"
+          >
+            <Send className="h-4 w-4" />
+            Message groupé
+          </Link>
         </div>
       </div>
 

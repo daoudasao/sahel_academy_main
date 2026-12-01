@@ -442,18 +442,21 @@ model DocumentCours {
 // Un fil de discussion par utilisateur (client). `expediteur` indique qui a
 // envoyé le message : le client ou le support.
 model SupportMessage {
-  id           String            @id @default(cuid())
-  userId       String
-  expediteur   ExpediteurSupport
-  contenu      String            @db.Text
-  type         String            @default("texte") // "texte" | "audio"
-  audioUrl     String?
-  documentUrl  String?
-  documentNom  String?
-  dureeSeconds Int?
-  lu           Boolean           @default(false)
-  createdAt    DateTime          @default(now())
-  modifieLe    DateTime?
+  id             String            @id @default(cuid())
+  userId         String
+  expediteur     ExpediteurSupport
+  contenu        String            @db.Text
+  type           String            @default("texte") // "texte" | "audio"
+  audioUrl       String?
+  documentUrl    String?
+  documentNom    String?
+  dureeSeconds   Int?
+  // Affiche sous le message un bouton « Contactez-nous sur WhatsApp » (numéro
+  // du service client lu dans les paramètres globaux).
+  boutonWhatsapp Boolean           @default(false)
+  lu             Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  modifieLe      DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

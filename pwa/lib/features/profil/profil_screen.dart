@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/avatar.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../models/app_user.dart';
+import '../../widgets/bouton_whatsapp.dart';
 import '../../widgets/brand_logo.dart';
 
 /// Profil de l'utilisateur connecté : ses informations, la modification de profil (Nom, Téléphone, Photo),
@@ -182,6 +183,13 @@ class ProfilScreen extends StatelessWidget {
               titre: 'Contacter le support',
               sousTitre: 'Une question ? Discute avec notre équipe',
               onTap: () => context.push('/support'),
+            ),
+            _tuile(
+              context,
+              icon: Icons.chat_bubble_outline_rounded,
+              titre: 'Contactez-nous sur WhatsApp',
+              sousTitre: 'Écris directement à notre service client',
+              onTap: () => ouvrirWhatsappSupport(context),
             ),
             _tuile(
               context,

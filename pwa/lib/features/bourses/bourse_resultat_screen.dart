@@ -7,9 +7,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../data/repositories/admission_repository.dart';
 import '../../data/repositories/bourse_repository.dart';
-import '../../data/repositories/parametres_repository.dart';
 import '../../models/admission.dart';
 import '../../models/bourse.dart';
+import '../../widgets/bouton_whatsapp.dart';
 import '../../widgets/erreur_chargement.dart';
 import '../../widgets/photo_banniere.dart';
 
@@ -51,22 +51,13 @@ class _BourseResultatScreenState extends State<BourseResultatScreen> {
     return (bourse: bourse, candidature: candidature);
   }
 
-  Future<void> _ouvrirWhatsApp(String nomCandidat, String titreBourse) async {
-    final message = Uri.encodeComponent(
-      'Bonjour Sahel Academy, je suis $nomCandidat. Je vous contacte suite à mon admission à la bourse $titreBourse.',
-    );
-    // Numéro du service client modifiable depuis le dashboard (Paramètres).
-    final lien = await context.read<ParametresRepository>().lienWhatsapp();
-    final url = Uri.parse('$lien?text=$message');
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d\'ouvrir WhatsApp.')),
+  // Numéro du service client modifiable depuis le dashboard (Paramètres).
+  Future<void> _ouvrirWhatsApp(String nomCandidat, String titreBourse) =>
+      ouvrirWhatsappSupport(
+        context,
+        message:
+            'Bonjour Sahel Academy, je suis $nomCandidat. Je vous contacte suite à mon admission à la bourse $titreBourse.',
       );
-    }
-  }
 
   Future<void> _ouvrirDocument(String url) async {
     final uri = Uri.parse(url);

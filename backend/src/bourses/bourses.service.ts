@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SupportService } from '../support/support.service';
+import type { User } from '@prisma/client';
 import {
   Prisma,
   StatutAdmission,
@@ -18,6 +19,8 @@ import { UpdateBourseDto } from './dto/update-bourse.dto';
 import { CreateChampDto } from './dto/create-champ.dto';
 import { CreateCandidatureDto } from './dto/create-candidature.dto';
 import { UpdateCandidatureDto } from './dto/update-candidature.dto';
+import { DiffuserMessageDto } from './dto/diffuser-message.dto';
+import { CIBLE_DIFFUSION } from '../notifications/notifications.service';
 import { nomDe } from '../auth/roles.util';
 import { NON_SUPPRIME, versCorbeille } from '../corbeille/corbeille.util';
 
@@ -30,6 +33,17 @@ const CHAMPS_ADMISSION = {
   documentAdmissionNom: true,
   messageAdmission: true,
 } as const;
+
+/** Candidats traités en parallèle lors d'une diffusion (limite la charge FCM). */
+const TAILLE_LOT_DIFFUSION = 10;
+
+/** Remplace {nom}, {prenom}, {email}, {bourse} (insensible à la casse). */
+function personnaliser(gabarit: string, vars: Record<string, string>): string {
+  return gabarit.replace(/\{(\w+)\}/g, (brut, cle: string) => {
+    const valeur = vars[cle.toLowerCase()];
+    return valeur === undefined ? brut : valeur;
+  });
+}
 
 @Injectable()
 export class BoursesService {
@@ -442,5 +456,86 @@ export class BoursesService {
     } catch {
       throw new NotFoundException('Candidature non trouvée');
     }
+  }
+
+  /**
+   * Message groupé aux candidats d'une bourse (admis et/ou en attente) :
+   * chacun reçoit, personnalisé avec son nom, un message dans son chat
+   * support (avec bouton WhatsApp si demandé) et une notification push qui
+   * ouvre ce chat.
+   */
+  async diffuserMessage(
+    bourseId: string,
+    dto: DiffuserMessageDto,
+    auteur: User,
+  ) {
+    const bourse = await this.prisma.bourse.findFirst({
+      where: { id: bourseId, ...NON_SUPPRIME },
+      select: { id: true, titre: true },
+    });
+    if (!bourse) throw new NotFoundException('Bourse non trouvée');
+
+    const candidatures = await this.prisma.candidature.findMany({
+      where: { bourseId, statut: { in: dto.statuts } },
+      select: {
+        userId: true,
+        nom: true,
+        email: true,
+        user: { select: { nom: true, email: true } },
+      },
+    });
+
+    let envoyes = 0;
+    const echecs: string[] = [];
+
+    const envoyerA = async (c: (typeof candidatures)[number]) => {
+      // Nom du COMPTE en priorité (comme le message d'admission).
+      const nom = (c.user?.nom || c.nom || 'Candidat').trim();
+      const vars = {
+        nom,
+        prenom: nom.split(/\s+/)[0] || nom,
+        email: c.user?.email || c.email || '',
+        bourse: bourse.titre,
+      };
+      const titre = personnaliser(dto.titre, vars);
+      const message = personnaliser(dto.message, vars);
+
+      await this.supportService.sendAsSupport(
+        c.userId,
+        { contenu: message, type: 'texte', boutonWhatsapp: dto.boutonWhatsapp },
+        { notifier: false },
+      );
+      await this.notificationsService.create({
+        userId: c.userId,
+        type: TypeNotification.systeme,
+        titre,
+        message,
+        cible: CIBLE_DIFFUSION,
+        cibleId: bourse.id,
+        cibleNom: bourse.titre,
+        envoyePar: nomDe(auteur) || 'Sahel Academy',
+        route: '/support',
+      });
+    };
+
+    for (let i = 0; i < candidatures.length; i += TAILLE_LOT_DIFFUSION) {
+      const lot = candidatures.slice(i, i + TAILLE_LOT_DIFFUSION);
+      const resultats = await Promise.allSettled(lot.map(envoyerA));
+      resultats.forEach((r, j) => {
+        if (r.status === 'fulfilled') {
+          envoyes++;
+        } else {
+          echecs.push(lot[j].userId);
+          console.error('Erreur diffusion à un candidat:', r.reason);
+        }
+      });
+    }
+
+    return {
+      bourseId,
+      destinataires: candidatures.length,
+      envoyes,
+      echecs: echecs.length,
+    };
   }
 }

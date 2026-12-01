@@ -47,6 +47,8 @@ export type SupportMessageDto = {
   documentUrl?: string | null;
   documentNom?: string | null;
   dureeSeconds?: number | null;
+  /** Bouton « Contactez-nous sur WhatsApp » affiché sous le message dans l'app. */
+  boutonWhatsapp?: boolean;
   lu: boolean;
   createdAt: string;
   modifieLe?: string | null;
@@ -157,6 +159,7 @@ export default function SupportPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [newMessage, setNewMessage] = useState("");
+  const [avecBoutonWhatsapp, setAvecBoutonWhatsapp] = useState(false);
   // Modification d'un message déjà envoyé
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -479,7 +482,9 @@ export default function SupportPage() {
       const created = await supportApi.sendMessage(activeUserId, {
         contenu: content,
         type: "texte",
+        boutonWhatsapp: avecBoutonWhatsapp,
       });
+      setAvecBoutonWhatsapp(false);
 
       setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
       setConversations((prev) =>
@@ -1152,7 +1157,15 @@ export default function SupportPage() {
                                   </div>
                                 </div>
                               ) : (
-                                <p className="whitespace-pre-wrap break-words">{msg.contenu}</p>
+                                <>
+                                  <p className="whitespace-pre-wrap break-words">{msg.contenu}</p>
+                                  {msg.boutonWhatsapp && (
+                                    <div className="mt-2 flex items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white">
+                                      <MessageCircle className="w-3.5 h-3.5" />
+                                      Contactez-nous sur WhatsApp
+                                    </div>
+                                  )}
+                                </>
                               )
                             )}
                           </div>
@@ -1325,6 +1338,24 @@ export default function SupportPage() {
                     className="p-2 text-slate-400 hover:text-[#0a2d26] dark:hover:text-emerald-400 hover:bg-slate-200/50 dark:hover:bg-slate-800 rounded-lg shrink-0 transition-colors disabled:opacity-50"
                   >
                     <Mic className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAvecBoutonWhatsapp((v) => !v)}
+                    aria-pressed={avecBoutonWhatsapp}
+                    title={
+                      avecBoutonWhatsapp
+                        ? "Le bouton « Contactez-nous sur WhatsApp » sera ajouté sous ce message"
+                        : "Ajouter le bouton « Contactez-nous sur WhatsApp » sous ce message"
+                    }
+                    className={`p-2 rounded-lg shrink-0 transition-colors ${
+                      avecBoutonWhatsapp
+                        ? "bg-[#25D366] text-white"
+                        : "text-slate-400 hover:text-[#25D366] hover:bg-slate-200/50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    <MessageCircle className="w-5 h-5" />
                   </button>
 
                   <textarea

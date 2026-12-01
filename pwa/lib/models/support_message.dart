@@ -11,6 +11,9 @@ class SupportMessage {
   final String? documentUrl;
   final String? documentNom;
   final int? dureeSeconds;
+
+  /// Affiche sous le message le bouton « Contactez-nous sur WhatsApp ».
+  final bool boutonWhatsapp;
   final DateTime date;
   final bool lu;
 
@@ -23,6 +26,7 @@ class SupportMessage {
     this.documentUrl,
     this.documentNom,
     this.dureeSeconds,
+    this.boutonWhatsapp = false,
     required this.date,
     this.lu = false,
   });
@@ -116,6 +120,7 @@ class SupportMessage {
       documentUrl: documentUrl,
       documentNom: documentNom,
       dureeSeconds: duree,
+      boutonWhatsapp: j['boutonWhatsapp'] == true,
       date:
           DateTime.tryParse('${j['createdAt'] ?? j['date'] ?? ''}') ??
           DateTime.now(),

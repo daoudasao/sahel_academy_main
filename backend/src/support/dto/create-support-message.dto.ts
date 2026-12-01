@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsBoolean } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateSupportMessageDto {
@@ -30,4 +30,10 @@ export class CreateSupportMessageDto {
   @IsOptional()
   @IsString()
   documentNom?: string;
+
+  /** Affiche sous le message un bouton « Contactez-nous sur WhatsApp ». */
+  @ApiProperty({ required: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  boutonWhatsapp?: boolean;
 }

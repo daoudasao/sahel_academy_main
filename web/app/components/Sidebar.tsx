@@ -178,6 +178,16 @@ const navItems = [
         ),
       },
       {
+        href: "/dashboard/diffusion",
+        label: "Messages groupés",
+        icon: (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 11l18-5v12L3 13v-2z" />
+            <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+          </svg>
+        ),
+      },
+      {
         href: "/dashboard/support",
         label: "Support Client",
         icon: (

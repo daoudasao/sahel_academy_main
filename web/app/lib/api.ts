@@ -138,7 +138,25 @@ export const boursesApi = {
   removeChamp: (id: string, champId: string) => api.del(`/bourses/${id}/champs/${champId}`),
   candidatures: (id: string) => api.get<any[]>(`/bourses/${id}/candidatures`),
   updateCandidature: (candidatureId: string, data: unknown) => api.patch<any>(`/bourses/candidatures/${candidatureId}`, data),
+  /** Message groupé personnalisé aux candidats (chat support + push). */
+  diffuser: (id: string, data: DiffusionBourse) =>
+    api.post<ResultatDiffusion>(`/bourses/${id}/diffusion`, data),
 };
+
+/** Variables remplacées pour chaque candidat : {nom} {prenom} {email} {bourse}. */
+export interface DiffusionBourse {
+  statuts: ("admis" | "enAttente")[];
+  titre: string;
+  message: string;
+  boutonWhatsapp?: boolean;
+}
+
+export interface ResultatDiffusion {
+  bourseId: string;
+  destinataires: number;
+  envoyes: number;
+  echecs: number;
+}
 
 export const paiementsApi = {
   list: (params?: { userId?: string; formationId?: string }) => {
@@ -180,7 +198,7 @@ export const supportApi = {
   getConversation: (userId: string) => api.get<any[]>(`/support/conversations/${userId}`),
   sendMessage: (
     userId: string,
-    data: { contenu: string; type?: string; audioUrl?: string; documentUrl?: string; documentNom?: string; dureeSeconds?: number },
+    data: { contenu: string; type?: string; audioUrl?: string; documentUrl?: string; documentNom?: string; dureeSeconds?: number; boutonWhatsapp?: boolean },
   ) =>
     api.post<any>(`/support/conversations/${userId}/messages`, data),
   markUnread: (userId: string) => api.patch<any>(`/support/conversations/${userId}/non-lu`, {}),

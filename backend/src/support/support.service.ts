@@ -193,6 +193,7 @@ export class SupportService {
         documentUrl: dto.documentUrl,
         documentNom: dto.documentNom,
         dureeSeconds: dto.dureeSeconds,
+        boutonWhatsapp: dto.boutonWhatsapp ?? false,
       },
     });
     this.supportGateway.emitNewMessage(userId, msg);

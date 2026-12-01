@@ -18,6 +18,12 @@ export const CIBLE_DISCUSSION = 'discussion';
 /** Réponse de la modération à l'auteur d'un signalement (hors historique d'envoi). */
 export const CIBLE_MODERATION = 'moderation';
 
+/**
+ * Messages groupés aux candidats d'une bourse : une notification personnelle
+ * par candidat (hors historique d'envoi, la diffusion est tracée par l'audit).
+ */
+export const CIBLE_DIFFUSION = 'diffusion';
+
 /** Écran ouvert par défaut quand la notification n'a pas de destination propre. */
 const ROUTE_PAR_DEFAUT = '/notifications';
 
@@ -233,7 +239,9 @@ export class NotificationsService {
     return this.prisma.notification.findMany({
       // Les discussions de classe génèrent une notification par membre : ce
       // ne sont pas des envois de l'administration.
-      where: { cible: { notIn: [CIBLE_DISCUSSION, CIBLE_MODERATION] } },
+      where: {
+        cible: { notIn: [CIBLE_DISCUSSION, CIBLE_MODERATION, CIBLE_DIFFUSION] },
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         user: {

@@ -72,6 +72,8 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
     "COMMUNITY_MANAGER",
     "STAFF",
   ],
+  // Doit rester aligné sur ROLES_CANDIDATURES (backend/src/bourses)
+  "/dashboard/diffusion": ["CHEF_CENTRE", "SUPER_ADMIN", "SUPPORT", "STAFF"],
   "/dashboard/support": [
     "CHEF_CENTRE",
     "SUPER_ADMIN",

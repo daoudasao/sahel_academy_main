@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/document_downloader.dart';
 import '../../data/repositories/support_repository.dart';
 import '../../models/support_message.dart';
+import '../../widgets/bouton_whatsapp.dart';
 import '../../widgets/erreur_chargement.dart';
 
 /// Chat entre le client et le support Sahel Academy avec header enrichi, statut en ligne et vocal.
@@ -276,6 +277,14 @@ class _SupportScreenState extends State<SupportScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: couleurWhatsapp,
+            ),
+            tooltip: 'Contactez-nous sur WhatsApp',
+            onPressed: () => ouvrirWhatsappSupport(context),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Actualiser le chat',
@@ -618,6 +627,10 @@ class _Bulle extends StatelessWidget {
                         estDeMoi: moi,
                       ),
                     ],
+                  ],
+                  if (message.boutonWhatsapp && !moi) ...[
+                    const SizedBox(height: 10),
+                    const BoutonWhatsapp(compact: true),
                   ],
                   const SizedBox(height: 4),
                   Row(

@@ -16,6 +16,7 @@ import { UpdateBourseDto } from './dto/update-bourse.dto';
 import { CreateChampDto } from './dto/create-champ.dto';
 import { CreateCandidatureDto } from './dto/create-candidature.dto';
 import { UpdateCandidatureDto } from './dto/update-candidature.dto';
+import { DiffuserMessageDto } from './dto/diffuser-message.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -103,6 +104,23 @@ export class BoursesController {
     @Body() dto: UpdateCandidatureDto,
   ) {
     return this.boursesService.updateCandidatureStatut(candidatureId, dto);
+  }
+
+  /**
+   * Message groupé, personnalisé, aux candidats admis et/ou en attente :
+   * chat support + notification push pour chacun.
+   */
+  @ApiBearerAuth('access-token')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(...ROLES_CANDIDATURES)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post(':id/diffusion')
+  diffuserMessage(
+    @Param('id') id: string,
+    @Body() dto: DiffuserMessageDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.boursesService.diffuserMessage(id, dto, user);
   }
 
   // ─── Gestion (Admin) ───
