@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { definirMotDePasse } from '../auth/mot-de-passe';
 import { PaiementsService } from '../paiements/paiements.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AffiliationService } from '../affiliation/affiliation.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Prisma, Role } from '@prisma/client';
@@ -22,6 +23,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly paiementsService: PaiementsService,
     private readonly notificationsService: NotificationsService,
+    private readonly affiliationService: AffiliationService,
   ) {}
 
   async create(createUserDto: CreateUserDto) {
@@ -95,10 +97,15 @@ export class UsersService {
     );
 
     try {
-      return await this.prisma.user.update({
+      const user = await this.prisma.user.update({
         where: { id },
         data: dataToUpdate,
       });
+      // Profil complété (téléphone) : le parrainage éventuel devient valide.
+      if (dataToUpdate.telephone) {
+        await this.affiliationService.validerSiProfilComplet(id);
+      }
+      return user;
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === 'P2025') throw new NotFoundException('Utilisateur non trouvé');

@@ -16,6 +16,7 @@ import '../../models/admission.dart';
 import '../../models/formation.dart';
 import '../../widgets/erreur_chargement.dart';
 import '../../widgets/photo_banniere.dart';
+import '../../data/repositories/parrainage_repository.dart';
 
 /// Page de détail d'une formation / bourse, avec l'image en fond de header.
 class FormationDetailScreen extends StatefulWidget {
@@ -160,8 +161,10 @@ class _FormationDetailScreenState extends State<FormationDetailScreen> {
                               IconButton(
                                 icon: const Icon(Icons.share_outlined, color: Colors.white),
                                 tooltip: 'Partager cette formation',
-                                onPressed: () {
-                                  final url = 'https://sahel-academy.com/app/formation/${formation.id}';
+                                onPressed: () async {
+                                  // Lien avec le code de parrainage du partageur.
+                                  final url = await context.read<ParrainageRepository>().lienAvecParrainage(
+                                      'https://sahel-academy.com/app/formation/${formation.id}');
                                   final text = 'Découvrez la formation "${formation.titre}" sur Sahel Academy :\n\n👉 $url';
                                   // ignore: deprecated_member_use
                                   Share.share(text, subject: formation.titre);

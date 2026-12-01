@@ -22,6 +22,8 @@ import {
   DialogTitle,
 } from "@/app/components/ui/dialog";
 import InfoBanner from "@/app/components/InfoBanner";
+import DetailParrain from "@/app/components/affiliation/DetailParrain";
+import { canAccessRoute } from "@/app/lib/permissions";
 import { Plus, History, Trash2, Edit2, Check, X, ChevronDown, ChevronRight, KeyRound, Eye, EyeOff } from "lucide-react";
 
 export default function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,6 +49,9 @@ export default function UserDetailPage({ params }: { params: Promise<{ id: strin
   const { data: session } = useSession();
   const roleConnecte = (session?.user as { role?: string } | undefined)?.role?.toUpperCase();
   const isAdmin = roleConnecte === "CHEF_CENTRE" || roleConnecte === "SUPER_ADMIN";
+  // Bloc « Parrainage » : mêmes rôles que la page /dashboard/affiliation.
+  const voitParrainage = canAccessRoute(roleConnecte, "/dashboard/affiliation");
+  const gereParrainage = ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"].includes(roleConnecte ?? "");
   const [showPwdModal, setShowPwdModal] = useState(false);
   const [newPwd, setNewPwd] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
@@ -566,6 +571,14 @@ export default function UserDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           )}
         </div>
+
+        {/* Parrainage */}
+        {voitParrainage && (
+          <div className="card" style={{ marginTop: 24, padding: 24 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 16px" }}>Parrainage</h3>
+            <DetailParrain userId={id} peutGerer={gereParrainage} lienFiche={false} />
+          </div>
+        )}
 
         {/* Candidatures aux bourses */}
         {candidatures.length > 0 && (

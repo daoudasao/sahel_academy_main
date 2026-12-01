@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { ArrowRight, Smartphone } from "lucide-react";
 import { ANDROID_PACKAGE, PLAY_STORE_URL, PWA_URL } from "@/lib/app-mobile";
+import { lireCodeParrainage } from "@/lib/parrainage";
 
 /**
  * Bouton contextuel en bas d'une page de partage (`/app/post/:id`, etc.).
@@ -56,8 +57,12 @@ interface BoutonOuvrirAppProps {
   cheminApp: string;
 }
 
-export default function BoutonOuvrirApp({ cheminApp }: BoutonOuvrirAppProps) {
+export default function BoutonOuvrirApp({ cheminApp: chemin }: BoutonOuvrirAppProps) {
   const appareil = useSyncExternalStore(abonnementVide, detecterAppareil, () => "autre" as const);
+  // Code de parrainage du lien d'origine, transmis à l'app (`?ref=CODE`).
+  // Lu dans le navigateur seulement (null au rendu serveur et à l'hydratation).
+  const ref = useSyncExternalStore(abonnementVide, lireCodeParrainage, () => null);
+  const cheminApp = ref ? `${chemin}${chemin.includes("?") ? "&" : "?"}ref=${ref}` : chemin;
 
   // ── Android ────────────────────────────────────────────────────────────
   if (appareil === "android") {

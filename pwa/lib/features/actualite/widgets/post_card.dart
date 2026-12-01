@@ -11,6 +11,7 @@ import '../../../models/post.dart';
 import '../../../widgets/texte_avec_liens.dart';
 import 'actions_post.dart';
 import 'medias_post.dart';
+import '../../../data/repositories/parrainage_repository.dart';
 
 /// Carte affichant un post du fil d'actualité, avec les boutons
 /// "j'aime", "commenter" et "partager".
@@ -42,8 +43,10 @@ class _PostCardState extends State<PostCard> {
 
   void _ouvrirDetail() => context.push('/post/${widget.post.id}');
 
-  void _partagerPost() {
-    final postUrl = 'https://sahel-academy.com/app/post/${widget.post.id}';
+  Future<void> _partagerPost() async {
+    // Lien avec le code de parrainage du partageur.
+    final postUrl = await context.read<ParrainageRepository>().lienAvecParrainage(
+        'https://sahel-academy.com/app/post/${widget.post.id}');
     final text = '${widget.post.auteurNom} sur Sahel Academy :\n\n${widget.post.contenu}\n\n👉 $postUrl';
     // ignore: deprecated_member_use
     Share.share(text, subject: 'Publication de ${widget.post.auteurNom}');

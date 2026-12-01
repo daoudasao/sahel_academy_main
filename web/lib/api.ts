@@ -135,6 +135,68 @@ export async function fetchPublicationById(id: string): Promise<Publication | nu
   }
 }
 
+// ─── Parrainage ───
+
+export interface InvitationParrainage {
+  valide: boolean;
+  /** Prénom du parrain (le nom complet n'est jamais exposé). */
+  prenom?: string;
+}
+
+/** Format accepté par le backend : lettres et chiffres, 4 à 16. */
+export function normaliserCodeParrainage(code: string): string | null {
+  const c = decodeURIComponent(code).trim().toUpperCase();
+  return /^[A-Z0-9]{4,16}$/.test(c) ? c : null;
+}
+
+/** Vérifie un code d'invitation (route publique `GET /affiliation/code/:code`). */
+export async function fetchInvitation(code: string): Promise<InvitationParrainage> {
+  try {
+    const res = await fetch(`${API_URL}/affiliation/code/${encodeURIComponent(code)}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { valide: false };
+    return await res.json();
+  } catch (err) {
+    console.error("fetchInvitation error:", err);
+    return { valide: false };
+  }
+}
+
+/** Ouverture d'un lien d'invitation (statistiques du dashboard). */
+export async function enregistrerClicInvitation(code: string, plateforme: "android" | "ios" | "web") {
+  try {
+    await fetch(`${API_URL}/affiliation/clics`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, plateforme }),
+      keepalive: true,
+    });
+  } catch {
+    /* statistique facultative */
+  }
+}
+
+/**
+ * Rattache le compte connecté (cookie de session ou jeton) au parrain du code.
+ * Renvoie le statut HTTP (0 = réseau indisponible).
+ */
+export async function rattacherParrain(code: string, token?: string): Promise<number> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  try {
+    const res = await fetch(`${API_URL}/affiliation/rattacher`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify({ code }),
+    });
+    return res.status;
+  } catch {
+    return 0;
+  }
+}
+
 export async function signInCandidate(email: string, password: string): Promise<{ user: CandidateUser; token?: string }> {
   const res = await fetch(`${API_URL}/auth/sign-in/email`, {
     method: "POST",

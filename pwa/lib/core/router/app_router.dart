@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/parrainage_repository.dart';
 import '../../features/actualite/actualite_screen.dart';
 import '../../features/actualite/post_detail_screen.dart';
 import '../../features/auth/completer_profil_screen.dart';
@@ -23,6 +24,7 @@ import '../../features/mes_formations/classe_message_detail_screen.dart';
 import '../../features/mes_formations/classe_screen.dart';
 import '../../features/mes_formations/mes_formations_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
+import '../../features/parrainage/parrainage_screen.dart';
 import '../../features/paiements/paiement_detail_screen.dart';
 import '../../features/paiements/paiements_screen.dart';
 import '../../features/profil/mes_documents_screen.dart';
@@ -100,6 +102,13 @@ String _normalizeDeepLinkPath(Uri uri) {
   return path;
 }
 
+/// Lien d'invitation : `/invite/CODE` (ou `https://sahel-academy.com/app/invite/CODE`).
+final _lienInvitation = RegExp(r'^/invite/([A-Za-z0-9]{4,16})/?$');
+
+/// Code déjà traité, pour ne compter qu'une ouverture par lien (le redirect
+/// est réévalué à chaque changement d'état de connexion).
+String? _dernierCodeOuvert;
+
 /// Construit la navigation de l'application.
 ///
 /// - `refreshListenable` : le routeur se ré-évalue à chaque changement d'état
@@ -113,7 +122,36 @@ GoRouter createRouter(AuthRepository auth) {
     redirect: (context, state) {
       final pret = auth.pretInitial;
       final connecte = auth.estConnecte;
-      final normalizedLocation = _normalizeDeepLinkPath(state.uri);
+      var normalizedLocation = _normalizeDeepLinkPath(state.uri);
+
+      // Lien partagé avec un code de parrainage (`?ref=CODE` sur une bourse,
+      // une formation, une publication…) : même traitement qu'une invitation,
+      // mais on ouvre le contenu partagé.
+      final ref = CodeInvitation.normaliser(state.uri.queryParameters['ref']);
+      if (ref != null && ref != _dernierCodeOuvert) {
+        _dernierCodeOuvert = ref;
+        ParrainageRepository.enregistrerClic(ref);
+        CodeInvitation.memoriser(ref).then((_) {
+          // Déjà connecté (compte récent sans parrain) : rattaché tout de suite.
+          if (auth.estConnecte) ParrainageRepository.rattacherEnArrierePlan();
+        });
+      }
+
+      // Lien d'invitation : on garde le code (prérempli à l'inscription,
+      // rattaché depuis l'écran parrainage si déjà connecté), puis on
+      // continue comme pour l'écran parrainage.
+      final invitation = _lienInvitation.firstMatch(normalizedLocation);
+      if (invitation != null) {
+        final code = invitation.group(1)!.toUpperCase();
+        if (code != _dernierCodeOuvert) {
+          _dernierCodeOuvert = code;
+          CodeInvitation.memoriser(code);
+          ParrainageRepository.enregistrerClic(code);
+        }
+        if (pret && !connecte) return '/inscription';
+        normalizedLocation = '/parrainage';
+        if (connecte && !auth.profilIncomplet) return normalizedLocation;
+      }
       final surSplash = normalizedLocation == '/splash';
       final surAuth = _routesAuth.contains(normalizedLocation);
       final surCompletion = normalizedLocation == _routeCompletion;
@@ -147,11 +185,16 @@ GoRouter createRouter(AuthRepository auth) {
         if (surAuth || surSplash || surCompletion) {
           return estFormateur ? _accueilFormateur : _accueilEleve;
         }
-        final versEspace = _redirigerSelonRole(estFormateur, normalizedLocation);
+        final versEspace = _redirigerSelonRole(
+          estFormateur,
+          normalizedLocation,
+        );
         if (versEspace != null) return versEspace;
         // Si l'URI possède un schéma personnalisé (sahelacademy://) ou un préfixe /app/,
         // on redirige vers la route interne normalisée.
-        if ((state.uri.hasScheme && state.uri.scheme != 'http' && state.uri.scheme != 'https') ||
+        if ((state.uri.hasScheme &&
+                state.uri.scheme != 'http' &&
+                state.uri.scheme != 'https') ||
             state.uri.path.startsWith('/app/')) {
           return normalizedLocation;
         }
@@ -161,6 +204,10 @@ GoRouter createRouter(AuthRepository auth) {
       if (!connecte && (!surAuth || surSplash)) {
         if (!surSplash && !surAuth && !surCompletion) {
           _targetDeepLink = normalizedLocation;
+        }
+        // Invité par un lien : directement à l'inscription (code prérempli).
+        if (_targetDeepLink == '/parrainage' && _dernierCodeOuvert != null) {
+          return '/inscription';
         }
         return '/bienvenue';
       }
@@ -319,6 +366,12 @@ GoRouter createRouter(AuthRepository auth) {
         path: '/formateur/classe/:id/apprenants',
         builder: (context, state) =>
             ApprenantsClasseScreen(formationId: state.pathParameters['id']!),
+      ),
+
+      // ---- Parrainage (lien d'invitation, paliers, cadeaux) ----
+      GoRoute(
+        path: '/parrainage',
+        builder: (context, state) => const ParrainageScreen(),
       ),
 
       // ---- Chat support ----

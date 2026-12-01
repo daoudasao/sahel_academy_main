@@ -8,8 +8,8 @@ import {
 } from "./api";
 import { useSession, signOut } from "@/app/lib/auth-client";
 
-const AUTH_KEY = "sahel_verif_candidate";
-const EVENT_AUTH = "sahel-auth-change";
+export const AUTH_KEY = "sahel_verif_candidate";
+export const EVENT_AUTH = "sahel-auth-change";
 
 /** Messages d'erreur renvoyés par le pont OAuth (fragment `erreur=...`). */
 const ERREURS_OAUTH: Record<string, string> = {

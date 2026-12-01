@@ -63,7 +63,9 @@ class ProfilScreen extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
               ),
               child: Column(
                 children: [
@@ -82,7 +84,8 @@ class ProfilScreen extends StatelessWidget {
                         bottom: 0,
                         right: 0,
                         child: GestureDetector(
-                          onTap: () => _ouvrirModifierProfilModal(context, user),
+                          onTap: () =>
+                              _ouvrirModifierProfilModal(context, user),
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
@@ -177,6 +180,15 @@ class ProfilScreen extends StatelessWidget {
                 onTap: () => context.push('/rendez-vous'),
               ),
             ],
+            if (!estFormateur)
+              _tuile(
+                context,
+                icon: Icons.card_giftcard_outlined,
+                titre: 'Parrainage',
+                sousTitre: 'Invite tes amis et gagne des cadeaux',
+                couleur: AppColors.jauneFonce,
+                onTap: () => context.push('/parrainage'),
+              ),
             _tuile(
               context,
               icon: Icons.support_agent_outlined,
@@ -296,7 +308,7 @@ class _ModifierProfilModalState extends State<_ModifierProfilModal> {
   late final TextEditingController _nomController;
   late final TextEditingController _telController;
   final _formKey = GlobalKey<FormState>();
-  
+
   String? _newAvatarUrl;
   bool _uploadingPhoto = false;
   bool _chargement = false;
@@ -318,7 +330,10 @@ class _ModifierProfilModalState extends State<_ModifierProfilModal> {
 
   Future<void> _choisirPhoto() async {
     final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final file = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
     if (file == null) return;
 
     setState(() => _uploadingPhoto = true);
@@ -347,10 +362,10 @@ class _ModifierProfilModalState extends State<_ModifierProfilModal> {
 
     try {
       await context.read<AuthRepository>().mettreAJourProfil(
-            nom: _nomController.text.trim(),
-            telephone: _telController.text.trim(),
-            avatarUrl: _newAvatarUrl,
-          );
+        nom: _nomController.text.trim(),
+        telephone: _telController.text.trim(),
+        avatarUrl: _newAvatarUrl,
+      );
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -458,8 +473,9 @@ class _ModifierProfilModalState extends State<_ModifierProfilModal> {
                 labelText: 'Nom complet',
                 prefixIcon: Icon(Icons.person_outline),
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Veuillez saisir votre nom' : null,
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Veuillez saisir votre nom'
+                  : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -498,7 +514,9 @@ class _ModifierProfilModalState extends State<_ModifierProfilModal> {
                     : const Text(
                         'Enregistrer les modifications',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.bold),
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
               ),
             ),

@@ -91,6 +91,13 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
     "SUPPORT",
   ],
   "/dashboard/installations": ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"],
+  // Doit rester aligné sur ROLES_STATS (backend/src/affiliation)
+  "/dashboard/affiliation": [
+    "CHEF_CENTRE",
+    "SUPER_ADMIN",
+    "STAFF",
+    "COMMUNITY_MANAGER",
+  ],
   // Doit rester aligné sur CorbeilleController (backend/src/corbeille)
   "/dashboard/corbeille": ["CHEF_CENTRE", "SUPER_ADMIN"],
   "/dashboard/parametres": ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"],

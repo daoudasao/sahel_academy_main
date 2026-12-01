@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Analytics } from "@vercel/analytics/next";
 import SessionBar from "@/components/SessionBar";
 import BanniereAppAndroid from "@/components/BanniereAppAndroid";
+import CaptureParrainage from "@/components/CaptureParrainage";
 import {
   COULEUR_MARQUE,
   SITE_DESCRIPTION,
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionBar />
         {children}
         <BanniereAppAndroid />
+        <CaptureParrainage />
         <Analytics />
       </body>
     </html>

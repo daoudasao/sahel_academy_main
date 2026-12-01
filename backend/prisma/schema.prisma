@@ -27,6 +27,25 @@ enum Role {
   COMMUNITY_MANAGER
 }
 
+// Un filleul ne compte pour son parrain qu'une fois VALIDE (profil complet).
+enum StatutParrainage {
+  EN_ATTENTE
+  VALIDE
+  INVALIDE // écarté par un admin (fraude, faux compte…)
+}
+
+enum TypeRecompense {
+  FORMATION_GRATUITE
+  REDUCTION
+  AUTRE
+}
+
+enum StatutRecompense {
+  DEBLOQUEE // palier atteint, cadeau à remettre
+  REMISE // cadeau remis, validé par un admin
+  REFUSEE
+}
+
 enum StatutAdmission {
   enAttente
   admis
@@ -144,6 +163,20 @@ model User {
   appInstalls          AppInstall[]
   rendezVous           RendezVous[]
 
+  // ─── Parrainage (affiliation) ───
+  // Code partagé dans le lien d'invitation (généré à la demande).
+  codeParrainage         String?                 @unique
+  // Qui a invité ce compte : fixé une seule fois, jamais modifiable ensuite.
+  parrainId              String?
+  parrain                User?                   @relation("Parrainage", fields: [parrainId], references: [id], onDelete: SetNull)
+  filleuls               User[]                  @relation("Parrainage")
+  parraineLe             DateTime?
+  // EN_ATTENTE tant que le profil n'est pas complet (téléphone manquant).
+  parrainageStatut       StatutParrainage?
+  parrainageValideLe     DateTime?
+  recompensesAffiliation RecompenseAffiliation[]
+
+  @@index([parrainId, parrainageStatut])
   @@map("users")
 }
 
@@ -337,6 +370,7 @@ model Formation {
   formateur            Formateur?           @relation(fields: [formateurId], references: [id], onDelete: SetNull)
   inscriptions         Inscription[]
   demandesInscriptions DemandeInscription[]
+  paliersAffiliation   PalierAffiliation[]
   echeances            Echeance[]
   bourses              Bourse[]
   classeMessages       ClasseMessage[]
@@ -851,4 +885,63 @@ model AuditLog {
   @@index([ressource])
   @@index([action])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────
+// AFFILIATION (parrainage)
+// ─────────────────────────────────────────
+
+// Palier saisi par l'admin : un parrain qui atteint `seuil` filleuls validés
+// débloque le cadeau. Les paliers sont individuels et cumulatifs.
+model PalierAffiliation {
+  id          String         @id @default(cuid())
+  seuil       Int
+  titre       String
+  description String?        @db.Text
+  type        TypeRecompense @default(AUTRE)
+  // Pour FORMATION_GRATUITE : la formation offerte.
+  formationId String?
+  actif       Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  formation   Formation?              @relation(fields: [formationId], references: [id], onDelete: SetNull)
+  recompenses RecompenseAffiliation[]
+
+  @@index([actif, seuil])
+  @@map("paliers_affiliation")
+}
+
+// Palier atteint par un parrain. Le cadeau n'est remis qu'après validation admin.
+model RecompenseAffiliation {
+  id            String           @id @default(cuid())
+  userId        String
+  palierId      String
+  statut        StatutRecompense @default(DEBLOQUEE)
+  // Nombre de filleuls validés au moment du déblocage.
+  nbFilleuls    Int
+  debloqueeLe   DateTime         @default(now())
+  traiteeLe     DateTime?
+  traiteeParId  String?
+  traiteeParNom String?
+  note          String?          @db.Text
+
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  palier PalierAffiliation @relation(fields: [palierId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, palierId])
+  @@index([statut])
+  @@map("recompenses_affiliation")
+}
+
+// Ouverture d'un lien d'invitation (statistiques de conversion), sans donnée personnelle.
+model ClicParrainage {
+  id         String   @id @default(cuid())
+  code       String
+  plateforme String?
+  createdAt  DateTime @default(now())
+
+  @@index([code])
+  @@index([createdAt])
+  @@map("clics_parrainage")
 }

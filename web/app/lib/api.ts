@@ -469,3 +469,125 @@ export const appInstallsApi = {
     }>(`/app-installs${qs ? `?${qs}` : ""}`);
   },
 };
+
+// ─── Parrainage (affiliation) ───
+export type TypeRecompense = "FORMATION_GRATUITE" | "REDUCTION" | "AUTRE";
+export type StatutRecompense = "DEBLOQUEE" | "REMISE" | "REFUSEE";
+export type StatutParrainage = "EN_ATTENTE" | "VALIDE" | "INVALIDE";
+
+export interface PalierAffiliation {
+  id: string;
+  seuil: number;
+  titre: string;
+  description: string | null;
+  type: TypeRecompense;
+  formationId: string | null;
+  formation?: { id: string; titre: string } | null;
+  actif: boolean;
+  createdAt: string;
+  _count?: { recompenses: number };
+}
+
+export interface PalierAffiliationInput {
+  seuil: number;
+  titre: string;
+  description?: string | null;
+  type: TypeRecompense;
+  formationId?: string | null;
+  actif: boolean;
+}
+
+export interface UtilisateurResume {
+  id: string;
+  nom: string;
+  email?: string;
+  telephone?: string | null;
+  image?: string | null;
+  codeParrainage?: string | null;
+}
+
+export interface RecompenseAffiliation {
+  id: string;
+  userId: string;
+  palierId: string;
+  statut: StatutRecompense;
+  nbFilleuls: number;
+  debloqueeLe: string;
+  traiteeLe: string | null;
+  traiteeParNom: string | null;
+  note: string | null;
+  user?: UtilisateurResume;
+  palier: PalierAffiliation;
+}
+
+export interface StatsAffiliation {
+  filleulsValides: number;
+  filleulsEnAttente: number;
+  filleulsInvalides: number;
+  parrainsActifs: number;
+  clics: number;
+  clicsPeriode: number;
+  inscriptionsPeriode: number;
+  conversion: number | null;
+  recompenses: Record<StatutRecompense, number>;
+  serie: { date: string; inscriptions: number; clics: number }[];
+}
+
+export interface LigneClassement {
+  rang: number;
+  user: UtilisateurResume | null;
+  filleulsValides: number;
+  filleulsEnAttente: number;
+  recompenses: number;
+}
+
+export interface FilleulAdmin {
+  id: string;
+  nom: string;
+  email: string;
+  telephone: string | null;
+  actif: boolean;
+  createdAt: string;
+  parraineLe: string | null;
+  parrainageStatut: StatutParrainage | null;
+  parrainageValideLe: string | null;
+}
+
+export interface DetailParrain {
+  user: UtilisateurResume & {
+    parraineLe: string | null;
+    parrainageStatut: StatutParrainage | null;
+    parrain: { id: string; nom: string; email: string } | null;
+  };
+  filleulsValides: number;
+  filleuls: FilleulAdmin[];
+  recompenses: RecompenseAffiliation[];
+}
+
+/** Émis après la remise d'un cadeau : rafraîchit la pastille du menu. */
+export const EVENEMENT_RECOMPENSES = "recompenses:maj";
+
+export const affiliationApi = {
+  stats: (jours = 30) => api.get<StatsAffiliation>(`/affiliation/admin/stats?jours=${jours}`),
+  classement: (limite = 50) =>
+    api.get<LigneClassement[]>(`/affiliation/admin/classement?limite=${limite}`),
+  parrain: (userId: string) => api.get<DetailParrain>(`/affiliation/admin/parrains/${userId}`),
+  changerStatutFilleul: (userId: string, statut: "VALIDE" | "INVALIDE") =>
+    api.patch<{ statut: StatutParrainage }>(`/affiliation/admin/filleuls/${userId}`, { statut }),
+  paliers: () => api.get<PalierAffiliation[]>("/affiliation/admin/paliers"),
+  creerPalier: (data: PalierAffiliationInput) =>
+    api.post<PalierAffiliation>("/affiliation/admin/paliers", data),
+  modifierPalier: (id: string, data: Partial<PalierAffiliationInput>) =>
+    api.patch<PalierAffiliation>(`/affiliation/admin/paliers/${id}`, data),
+  supprimerPalier: (id: string) => api.del<{ supprime: boolean }>(`/affiliation/admin/paliers/${id}`),
+  recompenses: (statut?: StatutRecompense) =>
+    api.get<RecompenseAffiliation[]>(
+      `/affiliation/admin/recompenses${statut ? `?statut=${statut}` : ""}`,
+    ),
+  compteurRecompenses: () =>
+    api.get<{ enAttente: number }>("/affiliation/admin/recompenses/compteur"),
+  traiterRecompense: (
+    id: string,
+    data: { decision: "remettre" | "refuser"; inscrireFormation?: boolean; note?: string },
+  ) => api.patch<RecompenseAffiliation>(`/affiliation/admin/recompenses/${id}`, data),
+};

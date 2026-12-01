@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/parrainage_repository.dart';
 import '../../widgets/brand_logo.dart';
 import 'validateurs.dart';
 import 'widgets/auth_text_field.dart';
@@ -22,11 +23,35 @@ class CompleterProfilScreen extends StatefulWidget {
 class _CompleterProfilScreenState extends State<CompleterProfilScreen> {
   final _formKey = GlobalKey<FormState>();
   final _telephone = TextEditingController();
+  final _codeParrain = TextEditingController();
   bool _enCours = false;
+
+  /// Champ « code de parrainage » proposé seulement aux comptes récents sans
+  /// parrain (les comptes Google passent tous par cet écran).
+  bool _proposerCode = false;
+  String? _erreurCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _preparerParrainage();
+  }
+
+  Future<void> _preparerParrainage() async {
+    final repo = context.read<ParrainageRepository>();
+    final code = await CodeInvitation.lire();
+    await repo.charger(forcer: true);
+    if (!mounted) return;
+    setState(() {
+      _proposerCode = repo.espace?.peutSaisirCode == true;
+      if (code != null && _codeParrain.text.isEmpty) _codeParrain.text = code;
+    });
+  }
 
   @override
   void dispose() {
     _telephone.dispose();
+    _codeParrain.dispose();
     super.dispose();
   }
 
@@ -34,8 +59,24 @@ class _CompleterProfilScreenState extends State<CompleterProfilScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final auth = context.read<AuthRepository>();
-    setState(() => _enCours = true);
+    final parrainage = context.read<ParrainageRepository>();
+    setState(() {
+      _enCours = true;
+      _erreurCode = null;
+    });
     try {
+      // Parrainage d'abord : une fois le téléphone enregistré, le routeur
+      // quitte l'écran et l'erreur éventuelle ne serait plus visible.
+      if (_proposerCode && _codeParrain.text.trim().isNotEmpty) {
+        try {
+          await parrainage.rattacher(_codeParrain.text);
+          // Rattaché : ne pas le retenter si l'enregistrement du téléphone échoue.
+          if (mounted) setState(() => _proposerCode = false);
+        } catch (e) {
+          if (mounted) setState(() => _erreurCode = e.toString());
+          return;
+        }
+      }
       // Le routeur quitte cet écran de lui-même dès que le profil est complet.
       await auth.enregistrerTelephone(_telephone.text);
     } catch (e) {
@@ -102,6 +143,23 @@ class _CompleterProfilScreenState extends State<CompleterProfilScreen> {
                       keyboardType: TextInputType.phone,
                       validator: validerTelephone,
                     ),
+                    if (_proposerCode) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _codeParrain,
+                        textCapitalization: TextCapitalization.characters,
+                        maxLength: 16,
+                        decoration: InputDecoration(
+                          labelText: 'Code de parrainage (facultatif)',
+                          counterText: '',
+                          errorText: _erreurCode,
+                          errorMaxLines: 3,
+                          prefixIcon: const Icon(
+                            Icons.confirmation_number_outlined,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
 
                     FilledButton(

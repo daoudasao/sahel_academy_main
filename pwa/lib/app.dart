@@ -17,6 +17,7 @@ import 'data/repositories/formation_repository.dart';
 import 'data/repositories/notification_repository.dart';
 import 'data/repositories/paiement_repository.dart';
 import 'data/repositories/support_repository.dart';
+import 'data/repositories/parrainage_repository.dart';
 
 import 'core/services/fcm_service.dart';
 import 'core/services/mise_a_jour_service.dart';
@@ -108,6 +109,7 @@ class _SahelAcademyAppState extends State<SahelAcademyApp> {
         ChangeNotifierProvider(create: (_) => ClasseRepository()),
         ChangeNotifierProvider(create: (_) => NotificationRepository()),
         ChangeNotifierProvider(create: (_) => SupportRepository()),
+        ChangeNotifierProvider(create: (_) => ParrainageRepository()),
         ChangeNotifierProvider(create: (_) => EspaceFormateurRepository()),
       ],
       child: MaterialApp.router(

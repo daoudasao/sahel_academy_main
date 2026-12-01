@@ -27,6 +27,7 @@ import { AppInstallsModule } from './app-installs/app-installs.module';
 import { CorbeilleModule } from './corbeille/corbeille.module';
 import { ParametresModule } from './parametres/parametres.module';
 import { RendezVousModule } from './rendez-vous/rendez-vous.module';
+import { AffiliationModule } from './affiliation/affiliation.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { RendezVousModule } from './rendez-vous/rendez-vous.module';
     CorbeilleModule,
     ParametresModule,
     RendezVousModule,
+    AffiliationModule,
   ],
   controllers: [AppController],
   providers: [

@@ -12,6 +12,7 @@ import '../../models/admission.dart';
 import '../../models/bourse.dart';
 import '../../widgets/erreur_chargement.dart';
 import '../../widgets/photo_banniere.dart';
+import '../../data/repositories/parrainage_repository.dart';
 
 /// Page de détail d'une bourse, avec l'image en fond de header et un bouton
 /// pour candidater. Charge le détail (avec ses champs) via [BourseRepository].
@@ -149,8 +150,10 @@ class _BourseDetailScreenState extends State<BourseDetailScreen> {
                               IconButton(
                                 icon: const Icon(Icons.share_outlined, color: Colors.white),
                                 tooltip: 'Partager cette bourse',
-                                onPressed: () {
-                                  final url = 'https://sahel-academy.com/app/bourse/${bourse.id}';
+                                onPressed: () async {
+                                  // Lien avec le code de parrainage du partageur.
+                                  final url = await context.read<ParrainageRepository>().lienAvecParrainage(
+                                      'https://sahel-academy.com/app/bourse/${bourse.id}');
                                   final text = 'Découvrez la bourse "${bourse.titre}" sur Sahel Academy :\n\n👉 $url';
                                   // ignore: deprecated_member_use
                                   Share.share(text, subject: bourse.titre);

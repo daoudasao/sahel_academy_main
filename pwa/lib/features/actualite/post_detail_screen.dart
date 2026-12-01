@@ -15,6 +15,7 @@ import '../../widgets/signaler_contenu.dart';
 import '../../widgets/texte_avec_liens.dart';
 import 'widgets/actions_post.dart';
 import 'widgets/medias_post.dart';
+import '../../data/repositories/parrainage_repository.dart';
 
 /// Détail d'un post : contenu complet + commentaires + réponses.
 ///
@@ -213,9 +214,13 @@ class _PostContenu extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: 'Partager',
-              onPressed: () {
-                final postUrl =
-                    'https://sahel-academy.com/app/post/${post.id}';
+              onPressed: () async {
+                // Lien avec le code de parrainage du partageur.
+                final postUrl = await context
+                    .read<ParrainageRepository>()
+                    .lienAvecParrainage(
+                      'https://sahel-academy.com/app/post/${post.id}',
+                    );
                 final text =
                     '${post.auteurNom} sur Sahel Academy :\n\n${post.contenu}\n\n👉 $postUrl';
                 // ignore: deprecated_member_use
