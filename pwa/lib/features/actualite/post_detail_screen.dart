@@ -429,11 +429,11 @@ class _Entete extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          TexteAvecLiens(post.contenu, style: const TextStyle(height: 1.45)),
           if (post.medias.isNotEmpty) ...[
-            const SizedBox(height: 12),
             MediasPostWidget(medias: post.medias),
+            const SizedBox(height: 12),
           ],
+          TexteAvecLiens(post.contenu, style: const TextStyle(height: 1.45)),
           if (post.documentNom != null) ...[
             const SizedBox(height: 12),
             InkWell(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../models/action_post.dart';
+import '../../../widgets/bouton_whatsapp.dart';
 
 /// Affiche les boutons d'action d'un post (redirection vers une page de l'app).
 class ActionsPost extends StatelessWidget {
@@ -19,6 +20,10 @@ class ActionsPost extends StatelessWidget {
   };
 
   void _naviguer(BuildContext context, String route) {
+    if (route == ActionPost.routeWhatsapp) {
+      ouvrirWhatsappSupport(context);
+      return;
+    }
     if (_onglets.contains(route)) {
       context.go(route);
     } else {
@@ -28,6 +33,9 @@ class ActionsPost extends StatelessWidget {
 
   IconData _icone(String? cle) {
     switch (cle) {
+      case 'whatsapp':
+        // Icône déjà présente dans la release (patch Shorebird).
+        return Icons.chat_bubble_outline_rounded;
       case 'verifier':
         return Icons.fact_check_outlined;
       case 'paiement':
@@ -55,6 +63,12 @@ class ActionsPost extends StatelessWidget {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: () => _naviguer(context, a.route),
+                style: a.route == ActionPost.routeWhatsapp
+                    ? FilledButton.styleFrom(
+                        backgroundColor: couleurWhatsapp,
+                        foregroundColor: Colors.white,
+                      )
+                    : null,
                 icon: Icon(_icone(a.icone), size: 20),
                 label: Text(a.label),
               ),

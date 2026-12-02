@@ -109,6 +109,15 @@ class _PostCardState extends State<PostCard> {
             ),
             const SizedBox(height: 6),
 
+            // ---- Médias joints (photos, vidéos, audios) : en premier ----
+            if (post.medias.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: MediasPostWidget(medias: post.medias),
+              ),
+              const SizedBox(height: 10),
+            ],
+
             // ---- Contenu (avec liens cliquables) ----
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -117,15 +126,6 @@ class _PostCardState extends State<PostCard> {
                 style: const TextStyle(height: 1.4),
               ),
             ),
-
-            // ---- Médias joints (photos, vidéos, audios) ----
-            if (post.medias.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: MediasPostWidget(medias: post.medias),
-              ),
-            ],
 
             // ---- Document joint (optionnel) ----
             if (post.documentNom != null) ...[

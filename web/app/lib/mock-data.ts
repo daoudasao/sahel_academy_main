@@ -335,7 +335,7 @@ export function getFormationTitre(formationId: string): string {
 
 // ─── Actualité (fil affiché dans l'app mobile) ───
 
-export type CiblePost = "resultats" | "bourses" | "paiements" | "formations";
+export type CiblePost = "resultats" | "bourses" | "paiements" | "formations" | "whatsapp";
 
 export interface ActionPost {
   label: string;
@@ -378,6 +378,7 @@ export const CIBLES_ACTION: { value: CiblePost; label: string; route: string }[]
   { value: "bourses", label: "Voir les bourses", route: "/bourses" },
   { value: "paiements", label: "Mes paiements", route: "/paiements" },
   { value: "formations", label: "Voir les formations", route: "/formations" },
+  { value: "whatsapp", label: "Contacter sur WhatsApp", route: "WhatsApp (numéro des Paramètres)" },
 ];
 
 export function cibleLabel(c: CiblePost): string {

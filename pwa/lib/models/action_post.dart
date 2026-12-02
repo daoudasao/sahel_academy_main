@@ -23,6 +23,7 @@ class ActionPost {
   }
 
   static String _routeDepuisCible(String cible) {
+    if (cible == 'whatsapp') return routeWhatsapp;
     if (cible.startsWith('/')) return cible;
     if (cible.startsWith('bourse/')) return '/$cible';
     if (cible.startsWith('resultats:')) {
@@ -43,7 +44,11 @@ class ActionPost {
     }
   }
 
+  /// Route spéciale : ouvre WhatsApp vers le numéro du service client.
+  static const routeWhatsapp = 'whatsapp';
+
   static String? _iconeDepuisCible(String cible) {
+    if (cible == 'whatsapp') return 'whatsapp';
     if (cible.contains('resultat') || cible.startsWith('resultats')) {
       return 'verifier';
     }
