@@ -23,11 +23,14 @@ export default function HomePageClient({
   const [activeTab, setActiveTab] = useState<Onglet>("bourses");
   const [bourses, setBourses] = useState<Bourse[]>(initialBourses);
   const [formations, setFormations] = useState<Formation[]>(initialFormations);
-  // Un rafraîchissement client part dès le montage : on démarre donc en
-  // chargement plutôt que de basculer l'état depuis l'effet.
-  const [loading, setLoading] = useState(true);
+  // Les listes arrivent du serveur : le navigateur ne rappelle l'API que si
+  // elles sont vides (API injoignable au rendu), pour ne pas réveiller la base
+  // à chaque visite.
+  const manquantes = initialBourses.length === 0 || initialFormations.length === 0;
+  const [loading, setLoading] = useState(manquantes);
 
   useEffect(() => {
+    if (!manquantes) return;
     Promise.all([fetchBourses(), fetchFormations()])
       .then(([lesBourses, lesFormations]) => {
         if (lesBourses && lesBourses.length > 0) {
@@ -38,7 +41,7 @@ export default function HomePageClient({
         }
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [manquantes]);
 
   const formatDate = (dStr: string) => {
     try {

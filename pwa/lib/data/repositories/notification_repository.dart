@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:socket_io_client/socket_io_client.dart' as socket_io;
 
@@ -27,6 +27,15 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
   socket_io.Socket? _socket;
   bool _socketInitialise = false;
   Timer? _pollTimer;
+  AppLifecycleListener? _cycleDeVie;
+
+  /// Jeton de session des données affichées (détecte un changement de compte).
+  String? _jetonCharge;
+  DateTime? _derniereSynchro;
+  bool _socketCoupe = false;
+
+  /// Intervalle des rechargements de secours quand le WebSocket est coupé.
+  static const _delaiSecours = Duration(minutes: 5);
 
   /// Notifications, de la plus récente à la plus ancienne.
   List<NotificationItem> get items {
@@ -43,6 +52,7 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
   NotificationRepository() {
     charger();
     _demarrerPeriodicSync();
+    _cycleDeVie = AppLifecycleListener(onResume: _synchroniserSiBesoin);
   }
 
   /// Inicie la connexion WebSocket pour recevoir les notifications en temps réel.
@@ -58,6 +68,8 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
       socket_io.OptionBuilder()
           .setTransports(['websocket'])
           .disableAutoConnect()
+          // Nouvelle connexion à chaque fois : le jeton peut avoir changé.
+          .enableForceNew()
           .setAuth({'token': token ?? ''})
           .build(),
     );
@@ -65,10 +77,16 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
     _socket?.onConnect((_) {
       _socketInitialise = true;
       notifyListeners();
+      // Rattrape les notifications émises pendant une coupure.
+      if (_socketCoupe) {
+        _socketCoupe = false;
+        charger(forcer: true);
+      }
     });
 
     _socket?.onDisconnect((_) {
       _socketInitialise = false;
+      _socketCoupe = true;
       notifyListeners();
     });
 
@@ -90,14 +108,45 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
     _socketInitialise = false;
   }
 
-  /// Synchronisation périodique de secours (toutes les 30 sec).
+  /// Surveillance locale : elle n'appelle l'API que si c'est nécessaire, chaque
+  /// requête réveillant la base de données.
   void _demarrerPeriodicSync() {
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_charge && !_enChargement) {
-        charger(forcer: true);
-      }
+      _synchroniserSiBesoin();
     });
+  }
+
+  /// Au premier plan seulement : recharge après un changement de compte, ou au
+  /// plus toutes les 5 minutes tant que le WebSocket est coupé.
+  Future<void> _synchroniserSiBesoin() async {
+    final etat = WidgetsBinding.instance.lifecycleState;
+    if (etat != null && etat != AppLifecycleState.resumed) return;
+    if (_enChargement) return;
+
+    final jeton = await _api.getToken();
+    if (jeton == null || jeton.isEmpty) {
+      // Déconnecté : on oublie les données et le socket du compte précédent.
+      if (_jetonCharge != null) {
+        deconnecterSocket();
+        _jetonCharge = null;
+        _charge = false;
+        _items.clear();
+        notifyListeners();
+      }
+      return;
+    }
+
+    if (jeton != _jetonCharge) {
+      deconnecterSocket();
+      _items.clear();
+    } else if (estConnecteSocket) {
+      return;
+    } else if (_derniereSynchro != null &&
+        DateTime.now().difference(_derniereSynchro!) < _delaiSecours) {
+      return;
+    }
+    await charger(forcer: true);
   }
 
   /// Charge (ou recharge) les notifications depuis l'API.
@@ -108,6 +157,8 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
     _erreur = null;
     notifyListeners();
     try {
+      _derniereSynchro = DateTime.now();
+      final jeton = await _api.getToken();
       final data = await _api.get('/notifications');
       final liste = _versListe(data)
           .map((e) => NotificationItem.fromJson(Map<String, dynamic>.from(e)))
@@ -116,6 +167,7 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
         ..clear()
         ..addAll(liste);
       _charge = true;
+      _jetonCharge = jeton;
 
       // Connexion au canal WebSocket
       await initialiserSocket();
@@ -267,6 +319,7 @@ class NotificationRepository extends ChangeNotifier with SafeChangeNotifier {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _cycleDeVie?.dispose();
     deconnecterSocket();
     super.dispose();
   }

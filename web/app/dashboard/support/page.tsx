@@ -184,6 +184,11 @@ export default function SupportPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const socketRef = useRef<Socket | null>(null);
+  // Discussion ouverte, lisible par le socket sans le reconnecter.
+  const activeUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeUserIdRef.current = activeUserId;
+  }, [activeUserId]);
 
   // Ouverture directe d'une discussion via ?user=<id> (ex. depuis « Demandes d'inscription »).
   // Déclaré avant le chargement des conversations pour que la sélection automatique
@@ -277,17 +282,37 @@ export default function SupportPage() {
     }
   }, []);
 
-  // Effet initial : charger les conversations et configurer WebSocket + Polling
+  // Effet initial : charger les conversations et configurer WebSocket + secours
   useEffect(() => {
     fetchConversations();
 
-    // Polling de secours toutes les 8 secondes
-    const interval = setInterval(() => {
+    const rafraichir = () => {
       fetchConversations(true);
-      if (activeUserId) {
-        fetchMessages(activeUserId, true);
+      if (activeUserIdRef.current) {
+        fetchMessages(activeUserIdRef.current, true);
       }
-    }, 8000);
+    };
+
+    // Secours uniquement quand le WebSocket est coupé et l'onglet visible :
+    // chaque appel réveille la base de données.
+    const interval = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (socketRef.current?.connected) return;
+      rafraichir();
+    }, 60_000);
+
+    // Message reçu onglet caché : à marquer comme lu au retour.
+    let aMarquerLu = false;
+    const auRetour = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!aMarquerLu && socketRef.current?.connected) return;
+      aMarquerLu = false;
+      rafraichir();
+    };
+    document.addEventListener("visibilitychange", auRetour);
+
+    // Vrai après une coupure : les événements manqués sont alors rechargés.
+    let aEteCoupe = false;
 
     // Initialisation WebSocket Socket.IO
     const socketBase = BASE.replace(/\/api\/v1\/?$/, "");
@@ -300,21 +325,33 @@ export default function SupportPage() {
 
       socket.on("connect", () => {
         console.log("WebSocket Support Admin connecté");
+        if (aEteCoupe) rafraichir();
+        aEteCoupe = false;
+      });
+
+      socket.on("disconnect", () => {
+        aEteCoupe = true;
       });
 
       socket.on("new_message", (msg: SupportMessageDto) => {
         console.log("Nouveau message support reçu via WebSocket :", msg);
         
         // Mettre à jour les messages de la discussion active si ça concerne l'utilisateur ouvert
-        setActiveUserId((currentActiveId) => {
-          if (currentActiveId === msg.userId) {
-            setMessages((prevMsgs) => {
-              if (prevMsgs.some((m) => m.id === msg.id)) return prevMsgs;
-              return [...prevMsgs, msg];
-            });
+        const estOuverte = activeUserIdRef.current === msg.userId;
+        if (estOuverte) {
+          setMessages((prevMsgs) => {
+            if (prevMsgs.some((m) => m.id === msg.id)) return prevMsgs;
+            return [...prevMsgs, msg];
+          });
+          // Recharger le fil le marque comme lu côté serveur.
+          if (msg.expediteur !== "support") {
+            if (document.visibilityState === "visible") {
+              fetchMessages(msg.userId, true);
+            } else {
+              aMarquerLu = true;
+            }
           }
-          return currentActiveId;
-        });
+        }
 
         // Mettre à jour la liste des conversations
         setConversations((prevConvs) => {
@@ -325,11 +362,10 @@ export default function SupportPage() {
           }
           return prevConvs.map((c) => {
             if (c.id === msg.userId) {
-              const isCurrent = activeUserId === msg.userId;
               return {
                 ...c,
                 lastMessage: msg,
-                unreadCount: isCurrent || msg.expediteur === "support" ? c.unreadCount : c.unreadCount + 1,
+                unreadCount: estOuverte || msg.expediteur === "support" ? c.unreadCount : c.unreadCount + 1,
               };
             }
             return c;
@@ -356,11 +392,12 @@ export default function SupportPage() {
 
     return () => {
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", auRetour);
       if (socketRef.current) {
         socketRef.current.disconnect();
       }
     };
-  }, [fetchConversations, fetchMessages, activeUserId]);
+  }, [fetchConversations, fetchMessages]);
 
   // Charger les messages au changement de conversation active
   useEffect(() => {

@@ -272,6 +272,28 @@ interface SidebarProps {
   onClose?: () => void;
 }
 
+/**
+ * Appelle [charger] toutes les 10 minutes et au retour sur l'onglet, jamais
+ * quand il est caché : la base de données se met en veille après 5 minutes sans
+ * requête, un rythme plus court l'empêcherait de dormir.
+ */
+function rafraichirSiVisible(charger: () => void): () => void {
+  const PERIODE = 10 * 60_000;
+  let dernier = Date.now();
+  const verifier = () => {
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - dernier < PERIODE) return;
+    dernier = Date.now();
+    charger();
+  };
+  const minuterie = setInterval(verifier, 60_000);
+  document.addEventListener("visibilitychange", verifier);
+  return () => {
+    clearInterval(minuterie);
+    document.removeEventListener("visibilitychange", verifier);
+  };
+}
+
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -288,7 +310,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   }).filter((group) => group.items.length > 0);
 
   // Pastille « signalements en attente » : rafraîchie à chaque changement de
-  // page, toutes les minutes et après une décision de modération.
+  // page, toutes les 10 minutes (onglet visible) et après une décision de modération.
   const peutModerer = canAccessRoute(userRole, "/dashboard/signalements");
   const [nbSignalements, setNbSignalements] = useState(0);
   useEffect(() => {
@@ -299,10 +321,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         .then((r) => setNbSignalements(r.enAttente))
         .catch(() => {});
     charger();
-    const minuterie = setInterval(charger, 60_000);
+    const arreter = rafraichirSiVisible(charger);
     window.addEventListener(EVENEMENT_SIGNALEMENTS, charger);
     return () => {
-      clearInterval(minuterie);
+      arreter();
       window.removeEventListener(EVENEMENT_SIGNALEMENTS, charger);
     };
   }, [peutModerer, pathname]);
@@ -318,10 +340,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         .then((r) => setNbCadeaux(r.enAttente))
         .catch(() => {});
     charger();
-    const minuterie = setInterval(charger, 5 * 60_000);
+    const arreter = rafraichirSiVisible(charger);
     window.addEventListener(EVENEMENT_RECOMPENSES, charger);
     return () => {
-      clearInterval(minuterie);
+      arreter();
       window.removeEventListener(EVENEMENT_RECOMPENSES, charger);
     };
   }, [peutRemettre, pathname]);
