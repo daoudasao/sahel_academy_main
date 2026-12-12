@@ -1,4 +1,13 @@
-import { IsString, IsOptional, IsNumber, IsBoolean, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  Max,
+  Min,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { StatutFormation } from '@prisma/client';
 
@@ -40,6 +49,14 @@ export class CreateFormationDto {
   @IsNumber()
   @IsOptional()
   dureeMois?: number;
+
+  /** Commission du partenaire (F CFA) par filleul inscrit ; null = valeur des Paramètres. */
+  @ApiProperty({ example: 2000, required: false, nullable: true })
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  @IsOptional()
+  commissionPartenaire?: number | null;
 
   @ApiProperty({ example: 'Débutant', required: false })
   @IsString()

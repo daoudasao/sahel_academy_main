@@ -8,6 +8,12 @@ export const PARAMETRES_DEFAUT = {
   whatsappSupport: '+223 71 49 31 77',
   /** E-mail du service client. */
   emailSupport: 'contact@sahelacademy.org',
+  /** Parrainage : gain (F CFA) par personne invitée au profil complet. */
+  gainInvitationParrainage: '1',
+  /** Parrainage : solde minimum (F CFA) pour demander un retrait à l'agence. */
+  seuilRetraitParrainage: '5000',
+  /** Commission par défaut (F CFA) d'un partenaire par filleul inscrit à une formation. */
+  commissionPartenaire: '0',
 } as const;
 
 export type CleParametre = keyof typeof PARAMETRES_DEFAUT;

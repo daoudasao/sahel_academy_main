@@ -209,6 +209,9 @@ export class UsersService {
       throw e;
     }
 
+    // Commission du parrain s'il est partenaire (n'échoue jamais).
+    await this.affiliationService.crediterCommission(userId, dto.formationId);
+
     // Prévenir l'élève (in-app, temps réel et push). Un échec d'envoi
     // n'annule pas l'inscription.
     const titre = inscription.formation.titre;

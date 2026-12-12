@@ -14,4 +14,25 @@ export class UpdateParametresDto {
   @IsEmail({}, { message: 'E-mail du support invalide.' })
   @IsOptional()
   emailSupport?: string;
+
+  @ApiProperty({ example: '1', required: false })
+  @Matches(/^\d{1,7}$/, {
+    message: 'Gain par invitation : nombre entier de F CFA.',
+  })
+  @IsOptional()
+  gainInvitationParrainage?: string;
+
+  @ApiProperty({ example: '5000', required: false })
+  @Matches(/^[1-9]\d{0,7}$/, {
+    message: 'Seuil de retrait : nombre entier de F CFA (au moins 1).',
+  })
+  @IsOptional()
+  seuilRetraitParrainage?: string;
+
+  @ApiProperty({ example: '2000', required: false })
+  @Matches(/^\d{1,7}$/, {
+    message: 'Commission partenaire : nombre entier de F CFA.',
+  })
+  @IsOptional()
+  commissionPartenaire?: string;
 }

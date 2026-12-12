@@ -34,16 +34,17 @@ enum StatutParrainage {
   INVALIDE // écarté par un admin (fraude, faux compte…)
 }
 
-enum TypeRecompense {
-  FORMATION_GRATUITE
-  REDUCTION
-  AUTRE
+// Ligne de la cagnotte de parrainage (montants en F CFA).
+enum TypeMouvementAffiliation {
+  INVITATION // filleul validé (profil complet)
+  COMMISSION // filleul d'un partenaire inscrit à une formation
+  RETRAIT // retrait payé à l'agence (montant négatif)
 }
 
-enum StatutRecompense {
-  DEBLOQUEE // palier atteint, cadeau à remettre
-  REMISE // cadeau remis, validé par un admin
-  REFUSEE
+enum StatutRetrait {
+  EN_ATTENTE // demandé dans l'app, à payer à l'agence
+  PAYE
+  REFUSE
 }
 
 enum StatutAdmission {
@@ -165,16 +166,20 @@ model User {
 
   // ─── Parrainage (affiliation) ───
   // Code partagé dans le lien d'invitation (généré à la demande).
-  codeParrainage         String?                 @unique
+  codeParrainage        String?                @unique
   // Qui a invité ce compte : fixé une seule fois, jamais modifiable ensuite.
-  parrainId              String?
-  parrain                User?                   @relation("Parrainage", fields: [parrainId], references: [id], onDelete: SetNull)
-  filleuls               User[]                  @relation("Parrainage")
-  parraineLe             DateTime?
+  parrainId             String?
+  parrain               User?                  @relation("Parrainage", fields: [parrainId], references: [id], onDelete: SetNull)
+  filleuls              User[]                 @relation("Parrainage")
+  parraineLe            DateTime?
   // EN_ATTENTE tant que le profil n'est pas complet (téléphone manquant).
-  parrainageStatut       StatutParrainage?
-  parrainageValideLe     DateTime?
-  recompensesAffiliation RecompenseAffiliation[]
+  parrainageStatut      StatutParrainage?
+  parrainageValideLe    DateTime?
+  // Partenaire officiel depuis son premier retrait payé : touche une commission
+  // quand un de ses filleuls s'inscrit à une formation.
+  partenaireDepuis      DateTime?
+  mouvementsAffiliation MouvementAffiliation[] @relation("MouvementsAffiliation")
+  retraitsAffiliation   RetraitAffiliation[]
 
   @@index([parrainId, parrainageStatut])
   @@map("users")
@@ -356,6 +361,8 @@ model Formation {
   prixInscription      Float           @default(0)
   prixMensualite       Float           @default(0)
   pourcentageFormateur Float           @default(30)
+  // Commission du partenaire (F CFA) par filleul inscrit ; null = valeur des Paramètres.
+  commissionPartenaire Int?
   dureeMois            Int             @default(1)
   niveau               String?
   estBourse            Boolean         @default(false)
@@ -370,7 +377,6 @@ model Formation {
   formateur            Formateur?           @relation(fields: [formateurId], references: [id], onDelete: SetNull)
   inscriptions         Inscription[]
   demandesInscriptions DemandeInscription[]
-  paliersAffiliation   PalierAffiliation[]
   echeances            Echeance[]
   bourses              Bourse[]
   classeMessages       ClasseMessage[]
@@ -891,47 +897,43 @@ model AuditLog {
 // AFFILIATION (parrainage)
 // ─────────────────────────────────────────
 
-// Palier saisi par l'admin : un parrain qui atteint `seuil` filleuls validés
-// débloque le cadeau. Les paliers sont individuels et cumulatifs.
-model PalierAffiliation {
-  id          String         @id @default(cuid())
-  seuil       Int
-  titre       String
-  description String?        @db.Text
-  type        TypeRecompense @default(AUTRE)
-  // Pour FORMATION_GRATUITE : la formation offerte.
+// Cagnotte : le solde est la somme des montants. `cle` rend chaque gain
+// unique (INV:<filleul>, COM:<filleul>:<formation>, RET:<retrait>).
+model MouvementAffiliation {
+  id          String                   @id @default(cuid())
+  userId      String
+  type        TypeMouvementAffiliation
+  montant     Int
+  cle         String                   @unique
+  libelle     String
+  filleulId   String?
   formationId String?
-  actif       Boolean        @default(true)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  createdAt   DateTime                 @default(now())
 
-  formation   Formation?              @relation(fields: [formationId], references: [id], onDelete: SetNull)
-  recompenses RecompenseAffiliation[]
+  user User @relation("MouvementsAffiliation", fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([actif, seuil])
-  @@map("paliers_affiliation")
+  @@index([userId, createdAt])
+  @@index([filleulId])
+  @@map("mouvements_affiliation")
 }
 
-// Palier atteint par un parrain. Le cadeau n'est remis qu'après validation admin.
-model RecompenseAffiliation {
-  id            String           @id @default(cuid())
-  userId        String
-  palierId      String
-  statut        StatutRecompense @default(DEBLOQUEE)
-  // Nombre de filleuls validés au moment du déblocage.
-  nbFilleuls    Int
-  debloqueeLe   DateTime         @default(now())
-  traiteeLe     DateTime?
-  traiteeParId  String?
-  traiteeParNom String?
-  note          String?          @db.Text
+// Demande de retrait de la cagnotte, payée en espèces à l'agence.
+model RetraitAffiliation {
+  id           String        @id @default(cuid())
+  userId       String
+  montant      Int
+  statut       StatutRetrait @default(EN_ATTENTE)
+  demandeLe    DateTime      @default(now())
+  traiteLe     DateTime?
+  traiteParId  String?
+  traiteParNom String?
+  note         String?       @db.Text
 
-  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  palier PalierAffiliation @relation(fields: [palierId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, palierId])
   @@index([statut])
-  @@map("recompenses_affiliation")
+  @@index([userId])
+  @@map("retraits_affiliation")
 }
 
 // Ouverture d'un lien d'invitation (statistiques de conversion), sans donnée personnelle.

@@ -1,18 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
-  IsBoolean,
-  IsEnum,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Length,
   Matches,
   MaxLength,
-  Max,
-  Min,
 } from 'class-validator';
-import { TypeRecompense } from '@prisma/client';
 
 /** Code saisi ou capté par un lien d'invitation (insensible à la casse). */
 export class RattacherCodeDto {
@@ -36,96 +30,14 @@ export class EnregistrerClicDto {
   plateforme?: string;
 }
 
-export class CreatePalierDto {
-  @ApiProperty({
-    example: 1000,
-    description: 'Nombre de filleuls validés à atteindre',
-  })
-  @IsInt()
-  @Min(1)
-  @Max(1_000_000)
-  seuil: number;
+export const DECISIONS_RETRAIT = ['payer', 'refuser'] as const;
+export type DecisionRetrait = (typeof DECISIONS_RETRAIT)[number];
 
-  @ApiProperty({ example: 'Un cours gratuit' })
-  @IsString()
-  @Length(2, 120)
-  titre: string;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  description?: string;
-
-  @ApiProperty({ enum: TypeRecompense, required: false })
-  @IsOptional()
-  @IsEnum(TypeRecompense)
-  type?: TypeRecompense;
-
-  @ApiProperty({
-    required: false,
-    description: 'Formation offerte (FORMATION_GRATUITE)',
-  })
-  @IsOptional()
-  @IsString()
-  formationId?: string | null;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsBoolean()
-  actif?: boolean;
-}
-
-export class UpdatePalierDto {
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(1_000_000)
-  seuil?: number;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  @Length(2, 120)
-  titre?: string;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  description?: string | null;
-
-  @ApiProperty({ enum: TypeRecompense, required: false })
-  @IsOptional()
-  @IsEnum(TypeRecompense)
-  type?: TypeRecompense;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  formationId?: string | null;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsBoolean()
-  actif?: boolean;
-}
-
-export const DECISIONS_RECOMPENSE = ['remettre', 'refuser'] as const;
-export type DecisionRecompense = (typeof DECISIONS_RECOMPENSE)[number];
-
-export class TraiterRecompenseDto {
-  /** « remettre » = cadeau remis ; « refuser » = cadeau non accordé. */
-  @ApiProperty({ enum: DECISIONS_RECOMPENSE })
-  @IsIn(DECISIONS_RECOMPENSE)
-  decision: DecisionRecompense;
-
-  /** Pour une formation gratuite : inscrire le parrain à la formation offerte. */
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsBoolean()
-  inscrireFormation?: boolean;
+export class TraiterRetraitDto {
+  /** « payer » = argent remis à l'agence ; « refuser » = demande annulée. */
+  @ApiProperty({ enum: DECISIONS_RETRAIT })
+  @IsIn(DECISIONS_RETRAIT)
+  decision: DecisionRetrait;
 
   @ApiProperty({ required: false })
   @IsOptional()

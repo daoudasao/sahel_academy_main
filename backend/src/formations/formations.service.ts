@@ -6,6 +6,7 @@ import { StatutFormation } from '@prisma/client';
 import { SupportService } from '../support/support.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaiementsService } from '../paiements/paiements.service';
+import { AffiliationService } from '../affiliation/affiliation.service';
 import { NON_SUPPRIME, versCorbeille } from '../corbeille/corbeille.util';
 
 /** Seuls champs du formateur visibles publiquement. */
@@ -23,6 +24,7 @@ export class FormationsService {
     private readonly supportService: SupportService,
     private readonly notificationsService: NotificationsService,
     private readonly paiementsService: PaiementsService,
+    private readonly affiliationService: AffiliationService,
   ) {}
 
   async create(createFormationDto: CreateFormationDto) {
@@ -192,6 +194,10 @@ export class FormationsService {
       });
 
       await this.paiementsService.generateMissingEcheances(demande.userId);
+      await this.affiliationService.crediterCommission(
+        demande.userId,
+        demande.formationId,
+      );
 
       // 2. Avertit l'élève via notification in-app et message dans le chat support
       try {

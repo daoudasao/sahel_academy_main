@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseEnumPipe,
@@ -13,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { Role, StatutRecompense } from '@prisma/client';
+import { Role, StatutRetrait } from '@prisma/client';
 import type { User } from '@prisma/client';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -23,11 +22,9 @@ import { SkipAudit } from '../audit/skip-audit.decorator';
 import { AffiliationService } from './affiliation.service';
 import {
   ChangerStatutFilleulDto,
-  CreatePalierDto,
   EnregistrerClicDto,
   RattacherCodeDto,
-  TraiterRecompenseDto,
-  UpdatePalierDto,
+  TraiterRetraitDto,
 } from './dto/affiliation.dto';
 
 /** Consultation des statistiques de parrainage (dashboard). */
@@ -36,13 +33,14 @@ const ROLES_STATS: Role[] = [
   Role.STAFF,
   Role.COMMUNITY_MANAGER,
 ];
-/** Remise des cadeaux et écart des filleuls frauduleux. */
+/** Paiement des retraits à l'agence et écart des filleuls frauduleux. */
 const ROLES_GESTION: Role[] = [Role.CHEF_CENTRE, Role.STAFF];
 
 /**
- * Parrainage. Lien d'invitation et paliers publics ; espace personnel pour
- * tout utilisateur connecté ; paliers, stats et cadeaux pour l'équipe
- * (le super admin passe toujours le RolesGuard).
+ * Parrainage. Lien d'invitation et règles publics ; cagnotte et demande de
+ * retrait pour tout utilisateur connecté ; stats, retraits et partenaires
+ * pour l'équipe (le super admin passe toujours le RolesGuard). Les règles
+ * (gain, seuil, commission) se modifient dans les Paramètres.
  */
 @ApiTags('affiliation')
 @Controller('affiliation')
@@ -51,9 +49,10 @@ export class AffiliationController {
 
   // ─── Public ───
 
-  @Get('paliers')
-  paliers() {
-    return this.affiliation.paliersActifs();
+  /** Gain par invitation, seuil de retrait et commission par défaut. */
+  @Get('regles')
+  regles() {
+    return this.affiliation.regles();
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -84,6 +83,14 @@ export class AffiliationController {
   @Post('rattacher')
   rattacher(@CurrentUser() user: User, @Body() dto: RattacherCodeDto) {
     return this.affiliation.rattacher(user, dto.code);
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('me/retraits')
+  demanderRetrait(@CurrentUser() user: User) {
+    return this.affiliation.demanderRetrait(user);
   }
 
   // ─── Dashboard ───
@@ -128,64 +135,40 @@ export class AffiliationController {
   @ApiBearerAuth('access-token')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(...ROLES_STATS)
-  @Get('admin/paliers')
-  listerPaliers() {
-    return this.affiliation.listerPaliers();
-  }
-
-  @ApiBearerAuth('access-token')
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles(Role.CHEF_CENTRE)
-  @Post('admin/paliers')
-  creerPalier(@Body() dto: CreatePalierDto) {
-    return this.affiliation.creerPalier(dto);
-  }
-
-  @ApiBearerAuth('access-token')
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles(Role.CHEF_CENTRE)
-  @Patch('admin/paliers/:id')
-  modifierPalier(@Param('id') id: string, @Body() dto: UpdatePalierDto) {
-    return this.affiliation.modifierPalier(id, dto);
-  }
-
-  @ApiBearerAuth('access-token')
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles(Role.CHEF_CENTRE)
-  @Delete('admin/paliers/:id')
-  supprimerPalier(@Param('id') id: string) {
-    return this.affiliation.supprimerPalier(id);
+  @Get('admin/partenaires')
+  partenaires() {
+    return this.affiliation.partenaires();
   }
 
   @ApiBearerAuth('access-token')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(...ROLES_GESTION)
-  @Get('admin/recompenses')
-  listerRecompenses(
-    @Query('statut', new ParseEnumPipe(StatutRecompense, { optional: true }))
-    statut?: StatutRecompense,
+  @Get('admin/retraits')
+  listerRetraits(
+    @Query('statut', new ParseEnumPipe(StatutRetrait, { optional: true }))
+    statut?: StatutRetrait,
   ) {
-    return this.affiliation.listerRecompenses(statut);
+    return this.affiliation.listerRetraits(statut);
   }
 
-  /** Nombre de cadeaux à remettre (pastille du menu). */
+  /** Nombre de retraits à payer (pastille du menu). */
   @ApiBearerAuth('access-token')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(...ROLES_GESTION)
-  @Get('admin/recompenses/compteur')
-  compteurRecompenses() {
-    return this.affiliation.compteurRecompenses();
+  @Get('admin/retraits/compteur')
+  compteurRetraits() {
+    return this.affiliation.compteurRetraits();
   }
 
   @ApiBearerAuth('access-token')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(...ROLES_GESTION)
-  @Patch('admin/recompenses/:id')
-  traiterRecompense(
+  @Patch('admin/retraits/:id')
+  traiterRetrait(
     @Param('id') id: string,
-    @Body() dto: TraiterRecompenseDto,
+    @Body() dto: TraiterRetraitDto,
     @CurrentUser() user: User,
   ) {
-    return this.affiliation.traiterRecompense(id, dto, user);
+    return this.affiliation.traiterRetrait(id, dto, user);
   }
 }
