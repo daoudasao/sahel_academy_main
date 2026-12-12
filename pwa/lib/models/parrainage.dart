@@ -1,85 +1,112 @@
-/// Parrainage : code d'invitation, filleuls, paliers et cadeaux
-/// (`GET /affiliation/me`).
+/// Parrainage : code d'invitation, cagnotte (F CFA), retraits à l'agence,
+/// statut de partenaire officiel et filleuls (`GET /affiliation/me`).
 library;
 
-enum TypeRecompense { formationGratuite, reduction, autre }
+enum TypeMouvement { invitation, commission, retrait }
 
-enum StatutRecompense { debloquee, remise, refusee }
+enum StatutRetrait { enAttente, paye, refuse }
 
-TypeRecompense _type(Object? v) => switch (v) {
-  'FORMATION_GRATUITE' => TypeRecompense.formationGratuite,
-  'REDUCTION' => TypeRecompense.reduction,
-  _ => TypeRecompense.autre,
+TypeMouvement _typeMouvement(Object? v) => switch (v) {
+  'COMMISSION' => TypeMouvement.commission,
+  'RETRAIT' => TypeMouvement.retrait,
+  _ => TypeMouvement.invitation,
 };
 
-StatutRecompense _statut(Object? v) => switch (v) {
-  'REMISE' => StatutRecompense.remise,
-  'REFUSEE' => StatutRecompense.refusee,
-  _ => StatutRecompense.debloquee,
+StatutRetrait _statutRetrait(Object? v) => switch (v) {
+  'PAYE' => StatutRetrait.paye,
+  'REFUSE' => StatutRetrait.refuse,
+  _ => StatutRetrait.enAttente,
 };
 
 DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v');
 
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
-/// Palier défini par l'équipe : à [seuil] filleuls validés, on gagne le cadeau.
-class PalierParrainage {
-  final String id;
-  final int seuil;
-  final String titre;
-  final String? description;
-  final TypeRecompense type;
-  final String? formationTitre;
-  final bool atteint;
-
-  const PalierParrainage({
-    required this.id,
-    required this.seuil,
-    required this.titre,
-    this.description,
-    this.type = TypeRecompense.autre,
-    this.formationTitre,
-    this.atteint = false,
-  });
-
-  factory PalierParrainage.fromJson(Map<String, dynamic> json) {
-    final formation = json['formation'];
-    return PalierParrainage(
-      id: '${json['id']}',
-      seuil: _int(json['seuil']),
-      titre: '${json['titre'] ?? ''}',
-      description: (json['description'] as String?)?.trim().isEmpty ?? true
-          ? null
-          : json['description'] as String,
-      type: _type(json['type']),
-      formationTitre: formation is Map ? formation['titre']?.toString() : null,
-      atteint: json['atteint'] == true,
-    );
-  }
+String? _texte(Object? v) {
+  final t = v?.toString().trim() ?? '';
+  return t.isEmpty ? null : t;
 }
 
-/// Cadeau débloqué en atteignant un palier (remis après validation de l'équipe).
-class RecompenseParrainage {
-  final String id;
-  final StatutRecompense statut;
-  final PalierParrainage palier;
-  final DateTime? debloqueeLe;
+/// Règles fixées par l'équipe (montants en F CFA).
+class ReglesParrainage {
+  /// Gain par ami inscrit (profil complet).
+  final int gainInvitation;
 
-  const RecompenseParrainage({
-    required this.id,
-    required this.statut,
-    required this.palier,
-    this.debloqueeLe,
+  /// Solde minimum pour demander un retrait à l'agence.
+  final int seuilRetrait;
+
+  /// Commission par défaut d'un partenaire par ami inscrit à une formation
+  /// (0 = uniquement les formations qui ont leur propre montant).
+  final int commissionPartenaire;
+
+  const ReglesParrainage({
+    this.gainInvitation = 1,
+    this.seuilRetrait = 5000,
+    this.commissionPartenaire = 0,
   });
 
-  factory RecompenseParrainage.fromJson(Map<String, dynamic> json) =>
-      RecompenseParrainage(
+  factory ReglesParrainage.fromJson(Map<String, dynamic> json) =>
+      ReglesParrainage(
+        gainInvitation: _int(json['gainInvitation']),
+        seuilRetrait: _int(json['seuilRetrait']).clamp(1, 1 << 30),
+        commissionPartenaire: _int(json['commissionPartenaire']),
+      );
+}
+
+/// Ligne de la cagnotte : gain (positif) ou retrait payé (négatif).
+class MouvementParrainage {
+  final String id;
+  final TypeMouvement type;
+  final int montant;
+  final String libelle;
+  final DateTime? date;
+
+  const MouvementParrainage({
+    required this.id,
+    required this.type,
+    required this.montant,
+    required this.libelle,
+    this.date,
+  });
+
+  factory MouvementParrainage.fromJson(Map<String, dynamic> json) =>
+      MouvementParrainage(
         id: '${json['id']}',
-        statut: _statut(json['statut']),
-        palier: PalierParrainage.fromJson(
-          Map<String, dynamic>.from(json['palier'] as Map? ?? const {}),
-        ),
-        debloqueeLe: _date(json['debloqueeLe']),
+        type: _typeMouvement(json['type']),
+        montant: _int(json['montant']),
+        libelle: '${json['libelle'] ?? ''}',
+        date: _date(json['createdAt']),
+      );
+}
+
+/// Demande de retrait de la cagnotte, payée à l'agence.
+class RetraitParrainage {
+  final String id;
+  final int montant;
+  final StatutRetrait statut;
+  final DateTime? demandeLe;
+  final DateTime? traiteLe;
+
+  /// Motif d'un refus.
+  final String? note;
+
+  const RetraitParrainage({
+    required this.id,
+    required this.montant,
+    this.statut = StatutRetrait.enAttente,
+    this.demandeLe,
+    this.traiteLe,
+    this.note,
+  });
+
+  factory RetraitParrainage.fromJson(Map<String, dynamic> json) =>
+      RetraitParrainage(
+        id: '${json['id']}',
+        montant: _int(json['montant']),
+        statut: _statutRetrait(json['statut']),
+        demandeLe: _date(json['demandeLe']),
+        traiteLe: _date(json['traiteLe']),
+        note: _texte(json['note']),
       );
 }
 
@@ -103,15 +130,30 @@ class Filleul {
 class EspaceParrainage {
   final String code;
   final String lien;
+  final ReglesParrainage regles;
+
+  /// Solde de la cagnotte (F CFA).
+  final int solde;
+
+  /// Progression (0 → 1) vers le seuil de retrait.
+  final double progression;
+  final bool peutRetirer;
+
+  /// Demande envoyée, en attente de paiement à l'agence.
+  final RetraitParrainage? retraitEnCours;
+
+  /// Partenaire officiel (depuis son premier retrait payé).
+  final bool partenaire;
+  final DateTime? partenaireDepuis;
+
+  final int gainsInvitations;
+  final int gainsCommissions;
+  final int totalRetire;
   final int filleulsValides;
   final int filleulsEnAttente;
-  final PalierParrainage? prochainPalier;
-
-  /// Progression (0 → 1) entre le palier franchi précédent et le suivant.
-  final double progression;
-  final List<PalierParrainage> paliers;
-  final List<RecompenseParrainage> recompenses;
   final List<Filleul> filleuls;
+  final List<MouvementParrainage> mouvements;
+  final List<RetraitParrainage> retraits;
 
   /// Vrai tant que l'utilisateur peut encore saisir le code d'un parrain.
   final bool peutSaisirCode;
@@ -119,20 +161,34 @@ class EspaceParrainage {
   const EspaceParrainage({
     required this.code,
     required this.lien,
+    this.regles = const ReglesParrainage(),
+    this.solde = 0,
+    this.progression = 0,
+    this.peutRetirer = false,
+    this.retraitEnCours,
+    this.partenaire = false,
+    this.partenaireDepuis,
+    this.gainsInvitations = 0,
+    this.gainsCommissions = 0,
+    this.totalRetire = 0,
     this.filleulsValides = 0,
     this.filleulsEnAttente = 0,
-    this.prochainPalier,
-    this.progression = 0,
-    this.paliers = const [],
-    this.recompenses = const [],
     this.filleuls = const [],
+    this.mouvements = const [],
+    this.retraits = const [],
     this.peutSaisirCode = false,
   });
 
-  /// Nombre de filleuls manquants pour le prochain palier (0 s'il n'y en a plus).
-  int get restantProchainPalier => prochainPalier == null
-      ? 0
-      : (prochainPalier!.seuil - filleulsValides).clamp(0, 1 << 30);
+  /// Montant qui manque pour pouvoir retirer (0 si le seuil est atteint).
+  int get restantAvantRetrait =>
+      (regles.seuilRetrait - solde).clamp(0, 1 << 30);
+
+  /// Dernier retrait refusé, s'il est plus récent que toute autre demande.
+  RetraitParrainage? get dernierRefus {
+    if (retraitEnCours != null || retraits.isEmpty) return null;
+    final dernier = retraits.first;
+    return dernier.statut == StatutRetrait.refuse ? dernier : null;
+  }
 
   factory EspaceParrainage.fromJson(Map<String, dynamic> json) {
     List<T> liste<T>(String cle, T Function(Map<String, dynamic>) f) =>
@@ -140,22 +196,38 @@ class EspaceParrainage {
             .whereType<Map>()
             .map((e) => f(Map<String, dynamic>.from(e)))
             .toList();
-    final prochain = json['prochainPalier'];
+    Map<String, dynamic>? objet(String cle) {
+      final v = json[cle];
+      return v is Map ? Map<String, dynamic>.from(v) : null;
+    }
+
     final progression = json['progression'];
+    final regles = objet('regles');
+    final enCours = objet('retraitEnCours');
     return EspaceParrainage(
       code: '${json['code'] ?? ''}',
       lien: '${json['lien'] ?? ''}',
-      filleulsValides: _int(json['filleulsValides']),
-      filleulsEnAttente: _int(json['filleulsEnAttente']),
-      prochainPalier: prochain is Map
-          ? PalierParrainage.fromJson(Map<String, dynamic>.from(prochain))
-          : null,
+      regles: regles == null
+          ? const ReglesParrainage()
+          : ReglesParrainage.fromJson(regles),
+      solde: _int(json['solde']),
       progression: progression is num
           ? progression.toDouble().clamp(0, 1).toDouble()
           : 0,
-      paliers: liste('paliers', PalierParrainage.fromJson),
-      recompenses: liste('recompenses', RecompenseParrainage.fromJson),
+      peutRetirer: json['peutRetirer'] == true,
+      retraitEnCours: enCours == null
+          ? null
+          : RetraitParrainage.fromJson(enCours),
+      partenaire: json['partenaire'] == true,
+      partenaireDepuis: _date(json['partenaireDepuis']),
+      gainsInvitations: _int(json['gainsInvitations']),
+      gainsCommissions: _int(json['gainsCommissions']),
+      totalRetire: _int(json['totalRetire']),
+      filleulsValides: _int(json['filleulsValides']),
+      filleulsEnAttente: _int(json['filleulsEnAttente']),
       filleuls: liste('filleuls', Filleul.fromJson),
+      mouvements: liste('mouvements', MouvementParrainage.fromJson),
+      retraits: liste('retraits', RetraitParrainage.fromJson),
       peutSaisirCode: json['peutSaisirCode'] == true,
     );
   }

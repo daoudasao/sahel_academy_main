@@ -368,7 +368,7 @@ GoRouter createRouter(AuthRepository auth) {
             ApprenantsClasseScreen(formationId: state.pathParameters['id']!),
       ),
 
-      // ---- Parrainage (lien d'invitation, paliers, cadeaux) ----
+      // ---- Parrainage (lien d'invitation, cagnotte, retraits) ----
       GoRoute(
         path: '/parrainage',
         builder: (context, state) => const ParrainageScreen(),

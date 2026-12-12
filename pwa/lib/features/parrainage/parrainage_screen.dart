@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/format.dart';
 import '../../data/repositories/parrainage_repository.dart';
 import '../../models/parrainage.dart';
 import '../../widgets/bouton_whatsapp.dart' show couleurWhatsapp;
@@ -15,8 +16,8 @@ import '../../widgets/erreur_chargement.dart';
 // 1.1.3+109. En ajouter une nouvelle modifierait la police d'icônes (asset)
 // et empêcherait de livrer l'écran en patch.
 
-/// Espace parrainage : code et lien d'invitation, progression vers le
-/// prochain palier, cadeaux gagnés et filleuls.
+/// Espace parrainage : cagnotte (F CFA) et retrait à l'agence, statut de
+/// partenaire officiel, code et lien d'invitation, historique et filleuls.
 class ParrainageScreen extends StatefulWidget {
   const ParrainageScreen({super.key});
 
@@ -67,18 +68,18 @@ class _ParrainageScreenState extends State<ParrainageScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            _EnTete(espace: espace),
+            _Cagnotte(espace: espace),
+            const SizedBox(height: 16),
+            _Partenaire(espace: espace),
             const SizedBox(height: 16),
             _CarteCode(espace: espace),
             if (espace.peutSaisirCode) ...[
               const SizedBox(height: 16),
               const _SaisieCodeParrain(),
             ],
-            const SizedBox(height: 24),
-            _Paliers(espace: espace),
-            if (espace.recompenses.isNotEmpty) ...[
+            if (espace.mouvements.isNotEmpty) ...[
               const SizedBox(height: 24),
-              _Cadeaux(recompenses: espace.recompenses),
+              _Historique(espace: espace),
             ],
             const SizedBox(height: 24),
             _Filleuls(espace: espace),
@@ -104,18 +105,66 @@ class _ParrainageScreenState extends State<ParrainageScreen> {
   }
 }
 
+/// « 5 000 F » (plus court que « FCFA » dans les gros chiffres).
+String _f(int montant) => formatFcfa(montant).replaceAll('FCFA', 'F');
+
 // ─────────────────────────────────────────
-// En-tête : compteur + progression
+// Cagnotte : solde, progression, retrait
 // ─────────────────────────────────────────
 
-class _EnTete extends StatelessWidget {
+class _Cagnotte extends StatelessWidget {
   final EspaceParrainage espace;
-  const _EnTete({required this.espace});
+  const _Cagnotte({required this.espace});
+
+  Future<void> _demanderRetrait(BuildContext context) async {
+    final repo = context.read<ParrainageRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.payments_outlined,
+          color: AppColors.emerald,
+          size: 32,
+        ),
+        title: Text('Retirer ${_f(espace.solde)} ?'),
+        content: Text(
+          'Ta demande est envoyée à l\'équipe Sahel Academy. Tu récupères ton '
+          'argent en espèces à l\'agence : présente-toi avec ton code '
+          '${espace.code}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Demander'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await repo.demanderRetrait();
+      HapticFeedback.mediumImpact();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Demande envoyée : passe à l\'agence pour ton retrait.'),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final prochain = espace.prochainPalier;
-    final n = espace.filleulsValides;
+    final regles = espace.regles;
+    final enCours = espace.retraitEnCours;
+    final refus = espace.dernierRefus;
+    final blanc85 = Colors.white.withValues(alpha: 0.85);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -138,16 +187,18 @@ class _EnTete extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
-                  Icons.card_giftcard,
+                  Icons.account_balance_wallet_rounded,
                   color: AppColors.ink,
                   size: 24,
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Invite tes amis,\ngagne des cadeaux',
-                  style: TextStyle(
+                  regles.gainInvitation > 0
+                      ? 'Gagne ${_f(regles.gainInvitation)}\npar ami inscrit'
+                      : 'Invite tes amis\nsur Sahel Academy',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 19,
                     height: 1.2,
@@ -158,74 +209,228 @@ class _EnTete extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          // Compteur animé : chaque ouverture fait monter le chiffre.
+          Text(
+            'Ma cagnotte',
+            style: TextStyle(color: blanc85, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          // Solde animé : le montant monte à chaque ouverture.
           TweenAnimationBuilder<int>(
-            tween: IntTween(begin: 0, end: n),
+            tween: IntTween(begin: 0, end: espace.solde),
             duration: const Duration(milliseconds: 900),
             curve: Curves.easeOutCubic,
-            builder: (context, valeur, _) => Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$valeur',
-                    style: const TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w900,
-                      height: 1,
-                    ),
-                  ),
-                  TextSpan(
-                    text: n > 1 ? '  amis inscrits' : '  ami inscrit',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-              ),
-              style: const TextStyle(color: Colors.white),
-            ),
-          ),
-          if (espace.filleulsEnAttente > 0) ...[
-            const SizedBox(height: 4),
-            Text(
-              '+ ${espace.filleulsEnAttente} en attente (profil à compléter)',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Colors.white.withValues(alpha: 0.75),
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: espace.progression),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => LinearProgressIndicator(
-                value: v,
-                minHeight: 10,
-                backgroundColor: Colors.white.withValues(alpha: 0.18),
-                valueColor: const AlwaysStoppedAnimation(AppColors.jaune),
+            builder: (context, valeur, _) => Text(
+              _f(valeur),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 40,
+                fontWeight: FontWeight.w900,
+                height: 1.1,
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           Text(
-            prochain == null
-                ? (espace.paliers.isEmpty
-                      ? 'Les cadeaux arrivent bientôt. Commence déjà à inviter !'
-                      : 'Bravo, tu as atteint tous les paliers !')
-                : 'Plus que ${espace.restantProchainPalier} pour gagner : ${prochain.titre}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+            [
+              '${espace.filleulsValides} ami${espace.filleulsValides > 1 ? 's' : ''} inscrit${espace.filleulsValides > 1 ? 's' : ''}',
+              if (espace.filleulsEnAttente > 0)
+                '${espace.filleulsEnAttente} en attente (profil à compléter)',
+            ].join(' · '),
+            style: TextStyle(fontSize: 12.5, color: blanc85),
+          ),
+          const SizedBox(height: 18),
+          if (enCours != null)
+            _Bandeau(
+              icone: Icons.hourglass_top_rounded,
+              texte:
+                  'Retrait de ${_f(enCours.montant)} demandé. Passe le '
+                  'récupérer à l\'agence Sahel Academy avec ton code '
+                  '${espace.code}.',
+            )
+          else ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: espace.progression),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => LinearProgressIndicator(
+                  value: v,
+                  minHeight: 10,
+                  backgroundColor: Colors.white.withValues(alpha: 0.18),
+                  valueColor: const AlwaysStoppedAnimation(AppColors.jaune),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              espace.peutRetirer
+                  ? 'Bravo ! Tu peux retirer ta cagnotte à l\'agence.'
+                  : 'Plus que ${_f(espace.restantAvantRetrait)} pour retirer '
+                        'à l\'agence (dès ${_f(regles.seuilRetrait)}).',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (espace.peutRetirer) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.jaune,
+                    foregroundColor: AppColors.ink,
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: () => _demanderRetrait(context),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text(
+                    'Demander mon retrait',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+            if (refus != null) ...[
+              const SizedBox(height: 12),
+              _Bandeau(
+                icone: Icons.info_outline_rounded,
+                texte:
+                    'Ta dernière demande de retrait a été refusée'
+                    '${refus.note != null ? ' : ${refus.note}' : '.'}',
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Message sur fond translucide, dans la carte verte.
+class _Bandeau extends StatelessWidget {
+  final IconData icone;
+  final String texte;
+  const _Bandeau({required this.icone, required this.texte});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icone, color: AppColors.jaune, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              texte,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────
+// Partenaire officiel
+// ─────────────────────────────────────────
+
+class _Partenaire extends StatelessWidget {
+  final EspaceParrainage espace;
+  const _Partenaire({required this.espace});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final commission = espace.regles.commissionPartenaire;
+    final gainParFormation = commission > 0
+        ? '${_f(commission)} (ou plus selon la formation)'
+        : 'une commission';
+
+    final titre = espace.partenaire
+        ? 'Partenaire officiel de Sahel Academy'
+        : 'Deviens partenaire officiel';
+    final texte = espace.partenaire
+        ? 'Invite des personnes à suivre une formation : tu gagnes '
+              '$gainParFormation pour chaque ami inscrit à une formation.'
+        : 'Dès ton premier retrait à l\'agence, tu deviens partenaire officiel '
+              'et tu gagnes $gainParFormation chaque fois qu\'un ami invité '
+              's\'inscrit à une formation.';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: espace.partenaire
+                    ? AppColors.emeraldContainer
+                    : AppColors.jauneContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                espace.partenaire
+                    ? Icons.verified_rounded
+                    : Icons.handshake_outlined,
+                color: espace.partenaire
+                    ? AppColors.emerald
+                    : AppColors.jauneFonce,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titre,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    texte,
+                    style: TextStyle(
+                      color: scheme.outline,
+                      fontSize: 13,
+                      height: 1.35,
+                    ),
+                  ),
+                  if (espace.partenaire && espace.gainsCommissions > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_f(espace.gainsCommissions)} de commissions gagnées',
+                      style: const TextStyle(
+                        color: AppColors.emerald,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -479,7 +684,7 @@ class _SaisieCodeParrainState extends State<_SaisieCodeParrain> {
 }
 
 // ─────────────────────────────────────────
-// Paliers
+// Historique de la cagnotte
 // ─────────────────────────────────────────
 
 class _Titre extends StatelessWidget {
@@ -512,107 +717,56 @@ class _Titre extends StatelessWidget {
   }
 }
 
-class _Paliers extends StatelessWidget {
+class _Historique extends StatelessWidget {
   final EspaceParrainage espace;
-  const _Paliers({required this.espace});
+  const _Historique({required this.espace});
 
   @override
   Widget build(BuildContext context) {
-    if (espace.paliers.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Titre(
-          'Les cadeaux à gagner',
-          sousTitre:
-              'Les paliers se cumulent : chaque palier atteint est gagné.',
+        _Titre(
+          'Mes gains',
+          sousTitre: espace.totalRetire > 0
+              ? '${_f(espace.totalRetire)} déjà retirés à l\'agence'
+              : null,
         ),
-        for (final p in espace.paliers)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              leading: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: p.atteint
-                      ? AppColors.emeraldContainer
-                      : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14),
+        Card(
+          child: Column(
+            children: [
+              for (final m in espace.mouvements.take(30))
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    switch (m.type) {
+                      TypeMouvement.invitation => Icons.groups_outlined,
+                      TypeMouvement.commission => Icons.trending_up_rounded,
+                      TypeMouvement.retrait => Icons.payments_outlined,
+                    },
+                    color: m.type == TypeMouvement.retrait
+                        ? scheme.outline
+                        : AppColors.emerald,
+                  ),
+                  title: Text(
+                    m.libelle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: m.date == null ? null : Text(formatDate(m.date!)),
+                  trailing: Text(
+                    '${m.montant > 0 ? '+' : ''}${_f(m.montant)}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: m.montant < 0 ? scheme.outline : AppColors.emerald,
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  p.atteint ? Icons.check_circle_rounded : Icons.lock_rounded,
-                  color: p.atteint ? AppColors.emerald : scheme.outline,
-                ),
-              ),
-              title: Text(
-                p.titre,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                [
-                  '${p.seuil} ami${p.seuil > 1 ? 's' : ''} inscrit${p.seuil > 1 ? 's' : ''}',
-                  if (p.formationTitre != null) p.formationTitre!,
-                  if (p.description != null) p.description!,
-                ].join(' · '),
-              ),
-              isThreeLine: p.description != null,
-            ),
+            ],
           ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────
-// Cadeaux gagnés
-// ─────────────────────────────────────────
-
-class _Cadeaux extends StatelessWidget {
-  final List<RecompenseParrainage> recompenses;
-  const _Cadeaux({required this.recompenses});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Titre('Mes cadeaux'),
-        for (final r in recompenses)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              leading: const Icon(
-                Icons.card_giftcard_outlined,
-                color: AppColors.jauneFonce,
-              ),
-              title: Text(
-                r.palier.titre,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(switch (r.statut) {
-                StatutRecompense.debloquee =>
-                  'Gagné ! Notre équipe te contacte pour te le remettre.',
-                StatutRecompense.remise => 'Cadeau remis',
-                StatutRecompense.refusee => 'Non accordé',
-              }),
-              trailing: Icon(
-                switch (r.statut) {
-                  StatutRecompense.debloquee => Icons.hourglass_top_rounded,
-                  StatutRecompense.remise => Icons.check_circle_rounded,
-                  StatutRecompense.refusee => Icons.close_rounded,
-                },
-                color: r.statut == StatutRecompense.remise
-                    ? AppColors.emerald
-                    : Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ),
+        ),
       ],
     );
   }

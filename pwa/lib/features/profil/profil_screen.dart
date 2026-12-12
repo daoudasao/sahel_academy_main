@@ -185,7 +185,7 @@ class ProfilScreen extends StatelessWidget {
                 context,
                 icon: Icons.card_giftcard_outlined,
                 titre: 'Parrainage',
-                sousTitre: 'Invite tes amis et gagne des cadeaux',
+                sousTitre: 'Invite tes amis et gagne de l\'argent',
                 couleur: AppColors.jauneFonce,
                 onTap: () => context.push('/parrainage'),
               ),

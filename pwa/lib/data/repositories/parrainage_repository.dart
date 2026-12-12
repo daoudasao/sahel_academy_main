@@ -90,6 +90,14 @@ class ParrainageRepository extends ChangeNotifier with SafeChangeNotifier {
     }
   }
 
+  /// Demande le retrait de toute la cagnotte, à récupérer à l'agence.
+  /// Lève une [ApiException] avec un message lisible en cas de refus
+  /// (seuil non atteint, demande déjà en cours…).
+  Future<void> demanderRetrait() async {
+    await _api.post('/affiliation/me/retraits', const <String, dynamic>{});
+    await charger(forcer: true);
+  }
+
   /// Ajoute le code de parrainage de l'utilisateur (`?ref=CODE`) à un lien
   /// partagé (bourse, formation, publication) : une inscription faite depuis
   /// ce lien est comptée pour lui. Sans code disponible (hors ligne…), le lien
