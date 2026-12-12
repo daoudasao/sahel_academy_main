@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, Gift, GraduationCap, Smartphone, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Copy, Gift, GraduationCap, Smartphone, Sparkles, Wallet } from "lucide-react";
 import { ANDROID_PACKAGE, PLAY_STORE_URL, PWA_URL } from "@/lib/app-mobile";
 import { memoriserCodeParrainage } from "@/lib/parrainage";
 
@@ -39,7 +39,7 @@ interface Props {
 const ATOUTS = [
   { icone: GraduationCap, texte: "Des formations certifiantes, en présentiel et en ligne" },
   { icone: Sparkles, texte: "Des bourses d'études ouvertes toute l'année" },
-  { icone: Gift, texte: "Invite à ton tour tes amis et gagne des cadeaux" },
+  { icone: Wallet, texte: "Invite à ton tour tes amis et gagne de l'argent, à retirer à l'agence" },
 ];
 
 export default function InvitationClient({ code, prenom }: Props) {

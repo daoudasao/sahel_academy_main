@@ -301,6 +301,12 @@ export const corbeilleApi = {
 export interface ParametresGlobaux {
   whatsappSupport: string;
   emailSupport: string;
+  /** Parrainage (F CFA, en texte) : gain par filleul validé. */
+  gainInvitationParrainage: string;
+  /** Parrainage : solde minimum pour demander un retrait. */
+  seuilRetraitParrainage: string;
+  /** Parrainage : commission par défaut d'un partenaire par filleul inscrit. */
+  commissionPartenaire: string;
   /** Lien wa.me calculé par l'API à partir du numéro. */
   whatsappLien: string | null;
 }
@@ -309,7 +315,7 @@ export const parametresApi = {
   /** Lecture publique. */
   get: () => api.get<ParametresGlobaux>("/parametres"),
   /** CHEF_CENTRE / SUPER_ADMIN uniquement. */
-  update: (data: Partial<Pick<ParametresGlobaux, "whatsappSupport" | "emailSupport">>) =>
+  update: (data: Partial<Omit<ParametresGlobaux, "whatsappLien">>) =>
     api.patch<ParametresGlobaux>("/parametres", data),
 };
 
@@ -471,31 +477,11 @@ export const appInstallsApi = {
 };
 
 // ─── Parrainage (affiliation) ───
-export type TypeRecompense = "FORMATION_GRATUITE" | "REDUCTION" | "AUTRE";
-export type StatutRecompense = "DEBLOQUEE" | "REMISE" | "REFUSEE";
+// Cagnotte en F CFA : gain par filleul validé, commission des partenaires,
+// retraits payés à l'agence. Les règles se règlent dans les Paramètres.
 export type StatutParrainage = "EN_ATTENTE" | "VALIDE" | "INVALIDE";
-
-export interface PalierAffiliation {
-  id: string;
-  seuil: number;
-  titre: string;
-  description: string | null;
-  type: TypeRecompense;
-  formationId: string | null;
-  formation?: { id: string; titre: string } | null;
-  actif: boolean;
-  createdAt: string;
-  _count?: { recompenses: number };
-}
-
-export interface PalierAffiliationInput {
-  seuil: number;
-  titre: string;
-  description?: string | null;
-  type: TypeRecompense;
-  formationId?: string | null;
-  actif: boolean;
-}
+export type TypeMouvementAffiliation = "INVITATION" | "COMMISSION" | "RETRAIT";
+export type StatutRetrait = "EN_ATTENTE" | "PAYE" | "REFUSE";
 
 export interface UtilisateurResume {
   id: string;
@@ -504,20 +490,27 @@ export interface UtilisateurResume {
   telephone?: string | null;
   image?: string | null;
   codeParrainage?: string | null;
+  partenaireDepuis?: string | null;
 }
 
-export interface RecompenseAffiliation {
+export interface MouvementAffiliation {
+  id: string;
+  type: TypeMouvementAffiliation;
+  montant: number;
+  libelle: string;
+  createdAt: string;
+}
+
+export interface RetraitAffiliation {
   id: string;
   userId: string;
-  palierId: string;
-  statut: StatutRecompense;
-  nbFilleuls: number;
-  debloqueeLe: string;
-  traiteeLe: string | null;
-  traiteeParNom: string | null;
+  montant: number;
+  statut: StatutRetrait;
+  demandeLe: string;
+  traiteLe: string | null;
+  traiteParNom: string | null;
   note: string | null;
   user?: UtilisateurResume;
-  palier: PalierAffiliation;
 }
 
 export interface StatsAffiliation {
@@ -525,11 +518,19 @@ export interface StatsAffiliation {
   filleulsEnAttente: number;
   filleulsInvalides: number;
   parrainsActifs: number;
+  partenaires: number;
   clics: number;
   clicsPeriode: number;
   inscriptionsPeriode: number;
   conversion: number | null;
-  recompenses: Record<StatutRecompense, number>;
+  cagnotte: {
+    gainsInvitations: number;
+    gainsCommissions: number;
+    totalPaye: number;
+    /** Ce que Sahel Academy doit encore aux parrains. */
+    soldeDu: number;
+  };
+  retraitsEnAttente: { nombre: number; montant: number };
   serie: { date: string; inscriptions: number; clics: number }[];
 }
 
@@ -538,7 +539,16 @@ export interface LigneClassement {
   user: UtilisateurResume | null;
   filleulsValides: number;
   filleulsEnAttente: number;
-  recompenses: number;
+  solde: number;
+}
+
+export interface LignePartenaire {
+  user: UtilisateurResume & { partenaireDepuis: string };
+  filleulsValides: number;
+  /** Inscriptions à une formation qui ont rapporté une commission. */
+  inscriptions: number;
+  commissions: number;
+  solde: number;
 }
 
 export interface FilleulAdmin {
@@ -560,34 +570,26 @@ export interface DetailParrain {
     parrain: { id: string; nom: string; email: string } | null;
   };
   filleulsValides: number;
+  solde: number;
   filleuls: FilleulAdmin[];
-  recompenses: RecompenseAffiliation[];
+  mouvements: MouvementAffiliation[];
+  retraits: RetraitAffiliation[];
 }
 
-/** Émis après la remise d'un cadeau : rafraîchit la pastille du menu. */
-export const EVENEMENT_RECOMPENSES = "recompenses:maj";
+/** Émis après le traitement d'un retrait : rafraîchit les pastilles. */
+export const EVENEMENT_RETRAITS = "retraits-parrainage:maj";
 
 export const affiliationApi = {
   stats: (jours = 30) => api.get<StatsAffiliation>(`/affiliation/admin/stats?jours=${jours}`),
   classement: (limite = 50) =>
     api.get<LigneClassement[]>(`/affiliation/admin/classement?limite=${limite}`),
+  partenaires: () => api.get<LignePartenaire[]>("/affiliation/admin/partenaires"),
   parrain: (userId: string) => api.get<DetailParrain>(`/affiliation/admin/parrains/${userId}`),
   changerStatutFilleul: (userId: string, statut: "VALIDE" | "INVALIDE") =>
     api.patch<{ statut: StatutParrainage }>(`/affiliation/admin/filleuls/${userId}`, { statut }),
-  paliers: () => api.get<PalierAffiliation[]>("/affiliation/admin/paliers"),
-  creerPalier: (data: PalierAffiliationInput) =>
-    api.post<PalierAffiliation>("/affiliation/admin/paliers", data),
-  modifierPalier: (id: string, data: Partial<PalierAffiliationInput>) =>
-    api.patch<PalierAffiliation>(`/affiliation/admin/paliers/${id}`, data),
-  supprimerPalier: (id: string) => api.del<{ supprime: boolean }>(`/affiliation/admin/paliers/${id}`),
-  recompenses: (statut?: StatutRecompense) =>
-    api.get<RecompenseAffiliation[]>(
-      `/affiliation/admin/recompenses${statut ? `?statut=${statut}` : ""}`,
-    ),
-  compteurRecompenses: () =>
-    api.get<{ enAttente: number }>("/affiliation/admin/recompenses/compteur"),
-  traiterRecompense: (
-    id: string,
-    data: { decision: "remettre" | "refuser"; inscrireFormation?: boolean; note?: string },
-  ) => api.patch<RecompenseAffiliation>(`/affiliation/admin/recompenses/${id}`, data),
+  retraits: (statut?: StatutRetrait) =>
+    api.get<RetraitAffiliation[]>(`/affiliation/admin/retraits${statut ? `?statut=${statut}` : ""}`),
+  compteurRetraits: () => api.get<{ enAttente: number }>("/affiliation/admin/retraits/compteur"),
+  traiterRetrait: (id: string, data: { decision: "payer" | "refuser"; note?: string }) =>
+    api.patch<RetraitAffiliation>(`/affiliation/admin/retraits/${id}`, data),
 };

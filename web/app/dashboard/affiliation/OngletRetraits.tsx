@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Gift, Loader2, Phone, XCircle } from "lucide-react";
+import { Banknote, CheckCircle2, Handshake, Loader2, Phone, XCircle } from "lucide-react";
 import {
   affiliationApi,
-  EVENEMENT_RECOMPENSES,
-  type RecompenseAffiliation,
-  type StatutRecompense,
+  EVENEMENT_RETRAITS,
+  type RetraitAffiliation,
+  type StatutRetrait,
 } from "@/app/lib/api";
 import {
   Dialog,
@@ -16,43 +16,43 @@ import {
   DialogTitle,
 } from "@/app/components/ui/dialog";
 import {
+  BADGE_PARTENAIRE,
   BOUTON_DANGER,
   BOUTON_PRIMAIRE,
   BOUTON_SECONDAIRE,
   CARTE,
   CHAMP,
-  COULEURS_STATUT_RECOMPENSE,
+  COULEURS_STATUT_RETRAIT,
   formaterDate,
+  formaterFcfa,
   LABEL,
-  LIBELLES_STATUT_RECOMPENSE,
-  LIBELLES_TYPE_RECOMPENSE,
+  LIBELLES_STATUT_RETRAIT,
 } from "@/app/components/affiliation/styles";
 
 interface Props {
-  peutGerer: boolean;
   onOuvrirParrain: (userId: string, nom: string) => void;
 }
 
-const FILTRES: { id: StatutRecompense | "tous"; label: string }[] = [
-  { id: "DEBLOQUEE", label: "À remettre" },
-  { id: "REMISE", label: "Remis" },
-  { id: "REFUSEE", label: "Refusés" },
+const FILTRES: { id: StatutRetrait | "tous"; label: string }[] = [
+  { id: "EN_ATTENTE", label: "À payer" },
+  { id: "PAYE", label: "Payés" },
+  { id: "REFUSE", label: "Refusés" },
   { id: "tous", label: "Tous" },
 ];
 
-export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props) {
-  const [filtre, setFiltre] = useState<StatutRecompense | "tous">("DEBLOQUEE");
-  const [liste, setListe] = useState<RecompenseAffiliation[] | null>(null);
+/** Demandes de retrait de cagnotte, payées en espèces à l'agence. */
+export default function OngletRetraits({ onOuvrirParrain }: Props) {
+  const [filtre, setFiltre] = useState<StatutRetrait | "tous">("EN_ATTENTE");
+  const [liste, setListe] = useState<RetraitAffiliation[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const [decision, setDecision] = useState<{ r: RecompenseAffiliation; type: "remettre" | "refuser" } | null>(null);
+  const [decision, setDecision] = useState<{ r: RetraitAffiliation; type: "payer" | "refuser" } | null>(null);
   const [note, setNote] = useState("");
-  const [inscrire, setInscrire] = useState(true);
   const [enCours, setEnCours] = useState(false);
 
   const charger = useCallback(() => {
     affiliationApi
-      .recompenses(filtre === "tous" ? undefined : filtre)
+      .retraits(filtre === "tous" ? undefined : filtre)
       .then(setListe)
       .catch((e) => setErreur(e instanceof Error ? e.message : "Chargement impossible"));
   }, [filtre]);
@@ -61,24 +61,25 @@ export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props)
     charger();
   }, [charger]);
 
-  const ouvrir = (r: RecompenseAffiliation, type: "remettre" | "refuser") => {
+  const ouvrir = (r: RetraitAffiliation, type: "payer" | "refuser") => {
     setNote("");
-    setInscrire(true);
     setDecision({ r, type });
   };
 
   const confirmer = async () => {
     if (!decision) return;
+    if (decision.type === "refuser" && !note.trim()) {
+      alert("Indiquez le motif du refus : il est envoyé à l'utilisateur.");
+      return;
+    }
     setEnCours(true);
     try {
-      await affiliationApi.traiterRecompense(decision.r.id, {
+      await affiliationApi.traiterRetrait(decision.r.id, {
         decision: decision.type,
         note: note.trim() || undefined,
-        inscrireFormation:
-          decision.type === "remettre" && decision.r.palier.type === "FORMATION_GRATUITE" ? inscrire : undefined,
       });
       setDecision(null);
-      window.dispatchEvent(new Event(EVENEMENT_RECOMPENSES));
+      window.dispatchEvent(new Event(EVENEMENT_RETRAITS));
       charger();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Action impossible");
@@ -87,7 +88,8 @@ export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props)
     }
   };
 
-  const palier = decision?.r.palier;
+  const r = decision?.r;
+  const premierRetrait = !!r && !r.user?.partenaireDepuis;
 
   return (
     <div className="space-y-4">
@@ -117,56 +119,60 @@ export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props)
         <div className="p-12 flex justify-center text-slate-400"><Loader2 className="w-5 h-5 animate-spin" /></div>
       ) : liste.length === 0 ? (
         <div className={`${CARTE} p-12 text-center`}>
-          <Gift className="w-10 h-10 mx-auto text-emerald-400 mb-3" />
-          <p className="font-bold text-slate-700 dark:text-slate-200">Aucun cadeau</p>
+          <Banknote className="w-10 h-10 mx-auto text-emerald-400 mb-3" />
+          <p className="font-bold text-slate-700 dark:text-slate-200">Aucune demande</p>
           <p className="text-xs text-slate-400 mt-1">
-            {filtre === "DEBLOQUEE" ? "Aucun cadeau en attente de remise." : "Rien dans cette catégorie."}
+            {filtre === "EN_ATTENTE" ? "Aucun retrait en attente de paiement." : "Rien dans cette catégorie."}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {liste.map((r) => (
-            <div key={r.id} className={`${CARTE} p-4 flex flex-col md:flex-row md:items-center gap-4`}>
+          {liste.map((x) => (
+            <div key={x.id} className={`${CARTE} p-4 flex flex-col md:flex-row md:items-center gap-4`}>
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 self-start">
-                <Gift className="w-5 h-5" />
+                <Banknote className="w-5 h-5" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-extrabold text-slate-900 dark:text-white">{r.palier.titre}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${COULEURS_STATUT_RECOMPENSE[r.statut]}`}>
-                    {LIBELLES_STATUT_RECOMPENSE[r.statut]}
+                  <span className="text-lg font-black text-slate-900 dark:text-white">{formaterFcfa(x.montant)}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${COULEURS_STATUT_RETRAIT[x.statut]}`}>
+                    {LIBELLES_STATUT_RETRAIT[x.statut]}
                   </span>
-                  <span className="text-[11px] text-slate-500">
-                    {LIBELLES_TYPE_RECOMPENSE[r.palier.type]}
-                    {r.palier.formation && <> · {r.palier.formation.titre}</>} · palier {r.palier.seuil}
-                  </span>
+                  {x.user?.partenaireDepuis && (
+                    <span className={BADGE_PARTENAIRE}>
+                      <Handshake className="w-3 h-3" /> Partenaire
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   <button
-                    onClick={() => r.user && onOuvrirParrain(r.user.id, r.user.nom)}
+                    onClick={() => x.user && onOuvrirParrain(x.user.id, x.user.nom)}
                     className="font-bold text-[#0a2d26] dark:text-emerald-400 hover:underline cursor-pointer"
                   >
-                    {r.user?.nom}
+                    {x.user?.nom}
                   </button>
-                  {r.user?.telephone && (
-                    <a href={`tel:${r.user.telephone}`} className="ml-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
-                      <Phone className="w-3 h-3" /> {r.user.telephone}
+                  {x.user?.telephone && (
+                    <a href={`tel:${x.user.telephone}`} className="ml-2 inline-flex items-center gap-1 text-xs text-slate-500 hover:underline">
+                      <Phone className="w-3 h-3" /> {x.user.telephone}
                     </a>
+                  )}
+                  {x.user?.codeParrainage && (
+                    <span className="ml-2 font-mono text-xs text-slate-400">{x.user.codeParrainage}</span>
                   )}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5">
-                  {r.nbFilleuls} filleuls au déblocage · le {formaterDate(r.debloqueeLe)}
-                  {r.traiteeLe && <> · traité le {formaterDate(r.traiteeLe)} par {r.traiteeParNom}</>}
-                  {r.note && <> · « {r.note} »</>}
+                  Demandé le {formaterDate(x.demandeLe)}
+                  {x.traiteLe && <> · traité le {formaterDate(x.traiteLe)} par {x.traiteParNom}</>}
+                  {x.note && <> · « {x.note} »</>}
                 </div>
               </div>
-              {peutGerer && r.statut === "DEBLOQUEE" && (
+              {x.statut === "EN_ATTENTE" && (
                 <div className="flex gap-2 shrink-0">
-                  <button className={BOUTON_SECONDAIRE} onClick={() => ouvrir(r, "refuser")}>
+                  <button className={BOUTON_SECONDAIRE} onClick={() => ouvrir(x, "refuser")}>
                     <XCircle className="w-4 h-4" /> Refuser
                   </button>
-                  <button className={BOUTON_PRIMAIRE} onClick={() => ouvrir(r, "remettre")}>
-                    <CheckCircle2 className="w-4 h-4" /> Cadeau remis
+                  <button className={BOUTON_PRIMAIRE} onClick={() => ouvrir(x, "payer")}>
+                    <CheckCircle2 className="w-4 h-4" /> Payé à l&apos;agence
                   </button>
                 </div>
               )}
@@ -179,37 +185,35 @@ export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props)
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">
-              {decision?.type === "remettre" ? "Confirmer la remise du cadeau" : "Refuser le cadeau"}
+              {decision?.type === "payer" ? "Confirmer le paiement" : "Refuser le retrait"}
             </DialogTitle>
             <DialogDescription className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {decision?.type === "remettre"
-                ? `${decision.r.user?.nom} sera prévenu que « ${palier?.titre} » lui a été remis.`
-                : `Le cadeau « ${palier?.titre} » ne sera pas accordé à ${decision?.r.user?.nom}. Aucune notification n'est envoyée.`}
+              {decision?.type === "payer"
+                ? `Confirmez que ${r?.user?.nom} a reçu ${formaterFcfa(r?.montant ?? 0)} à l'agence. Le montant est déduit de sa cagnotte et il est prévenu.`
+                : `La demande de ${r?.user?.nom} est annulée et sa cagnotte reste intacte. Le motif lui est envoyé.`}
             </DialogDescription>
           </DialogHeader>
 
-          {decision?.type === "remettre" && palier?.type === "FORMATION_GRATUITE" && palier.formation && (
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={inscrire}
-                onChange={(e) => setInscrire(e.target.checked)}
-                className="mt-0.5 accent-emerald-600"
-              />
+          {decision?.type === "payer" && premierRetrait && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-sm text-slate-700 dark:text-slate-200">
+              <Handshake className="w-4 h-4 mt-0.5 text-indigo-600 shrink-0" />
               <span>
-                Inscrire directement à <b>{palier.formation.titre}</b> (sans échéance de paiement).
+                C&apos;est son <b>premier retrait</b> : il deviendra <b>partenaire officiel</b> et touchera une
+                commission à chaque inscription d&apos;un de ses filleuls à une formation.
               </span>
-            </label>
+            </div>
           )}
 
           <label className={`${LABEL} mt-2`}>
-            Note interne (facultative)
+            {decision?.type === "refuser" ? "Motif (envoyé à l'utilisateur)" : "Note interne (facultative)"}
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={1000}
               rows={3}
-              placeholder={decision?.type === "refuser" ? "Pourquoi ? (faux comptes…)" : "Remis en main propre au centre de…"}
+              placeholder={
+                decision?.type === "refuser" ? "Ex. présentez-vous avec une pièce d'identité" : "Payé en espèces à l'agence de…"
+              }
               className={CHAMP}
             />
           </label>
@@ -224,7 +228,7 @@ export default function OngletRecompenses({ peutGerer, onOuvrirParrain }: Props)
               disabled={enCours}
             >
               {enCours && <Loader2 className="w-4 h-4 animate-spin" />}
-              {decision?.type === "refuser" ? "Refuser" : "Confirmer la remise"}
+              {decision?.type === "refuser" ? "Refuser" : "Confirmer le paiement"}
             </button>
           </div>
         </DialogContent>

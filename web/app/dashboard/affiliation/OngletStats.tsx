@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gift, Loader2, MousePointerClick, Search, Trophy, UserCheck, Users } from "lucide-react";
+import { Handshake, Loader2, MousePointerClick, Search, Trophy, UserCheck, Users, Wallet } from "lucide-react";
 import {
   affiliationApi,
   type LigneClassement,
   type StatsAffiliation,
 } from "@/app/lib/api";
 import { exporterEnCsv } from "@/app/lib/export-csv";
-import { CARTE, formaterNombre } from "@/app/components/affiliation/styles";
+import {
+  BADGE_PARTENAIRE,
+  CARTE,
+  formaterFcfa,
+  formaterNombre,
+} from "@/app/components/affiliation/styles";
 
 const PERIODES = [7, 30, 90] as const;
 
@@ -52,23 +57,24 @@ export default function OngletStats({ onOuvrirParrain }: Props) {
   const exporter = () =>
     exporterEnCsv(
       "classement-parrainage",
-      ["Rang", "Nom", "E-mail", "Téléphone", "Code", "Filleuls validés", "Profil incomplet", "Cadeaux"],
+      ["Rang", "Nom", "E-mail", "Téléphone", "Code", "Partenaire", "Filleuls validés", "Profil incomplet", "Solde (F)"],
       (classement ?? []).map((l) => [
         l.rang,
         l.user?.nom,
         l.user?.email,
         l.user?.telephone,
         l.user?.codeParrainage,
+        l.user?.partenaireDepuis ? "oui" : "non",
         l.filleulsValides,
         l.filleulsEnAttente,
-        l.recompenses,
+        l.solde,
       ]),
     );
 
   return (
     <div className="space-y-6">
       {/* Compteurs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
         {[
           {
             label: "Filleuls validés",
@@ -85,6 +91,13 @@ export default function OngletStats({ onOuvrirParrain }: Props) {
             couleur: "bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400",
           },
           {
+            label: "Partenaires officiels",
+            valeur: stats?.partenaires,
+            detail: stats ? `${formaterFcfa(stats.cagnotte.gainsCommissions)} de commissions` : "",
+            icone: Handshake,
+            couleur: "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400",
+          },
+          {
             label: "Liens ouverts",
             valeur: stats?.clics,
             detail:
@@ -95,23 +108,28 @@ export default function OngletStats({ onOuvrirParrain }: Props) {
             couleur: "bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400",
           },
           {
-            label: "Cadeaux à remettre",
-            valeur: stats?.recompenses.DEBLOQUEE,
-            detail: stats ? `${formaterNombre(stats.recompenses.REMISE)} déjà remis` : "",
-            icone: Gift,
+            label: "Dû aux parrains",
+            valeur: stats?.cagnotte.soldeDu,
+            fcfa: true,
+            detail: stats
+              ? stats.retraitsEnAttente.nombre
+                ? `${formaterNombre(stats.retraitsEnAttente.nombre)} retrait(s) à payer · ${formaterFcfa(stats.cagnotte.totalPaye)} déjà payés`
+                : `${formaterFcfa(stats.cagnotte.totalPaye)} déjà payés`
+              : "",
+            icone: Wallet,
             couleur: "bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400",
           },
-        ].map(({ label, valeur, detail, icone: Icone, couleur }) => (
+        ].map(({ label, valeur, detail, icone: Icone, couleur, fcfa }) => (
           <div key={label} className={`${CARTE} p-4 flex items-center gap-3`}>
             <div className={`p-3 rounded-lg ${couleur}`}>
               <Icone className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-2xl font-black text-slate-900 dark:text-white">
-                {valeur == null ? "…" : formaterNombre(valeur)}
+              <div className="text-2xl font-black text-slate-900 dark:text-white whitespace-nowrap">
+                {valeur == null ? "…" : fcfa ? formaterFcfa(valeur) : formaterNombre(valeur)}
               </div>
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
-              <div className="text-[11px] text-slate-400 truncate">{detail}</div>
+              <div className="text-[11px] text-slate-400 truncate" title={detail}>{detail}</div>
             </div>
           </div>
         ))}
@@ -186,7 +204,7 @@ export default function OngletStats({ onOuvrirParrain }: Props) {
                   <th className="px-3 py-2.5">Code</th>
                   <th className="px-3 py-2.5 text-right">Validés</th>
                   <th className="px-3 py-2.5 text-right">Profil incomplet</th>
-                  <th className="px-5 py-2.5 text-right">Cadeaux</th>
+                  <th className="px-5 py-2.5 text-right">Cagnotte</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -198,13 +216,20 @@ export default function OngletStats({ onOuvrirParrain }: Props) {
                   >
                     <td className="px-5 py-3 font-black text-slate-400">{l.rang <= 3 ? ["🥇", "🥈", "🥉"][l.rang - 1] : l.rang}</td>
                     <td className="px-3 py-3">
-                      <div className="font-bold text-slate-800 dark:text-slate-100">{l.user?.nom ?? "—"}</div>
+                      <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        {l.user?.nom ?? "—"}
+                        {l.user?.partenaireDepuis && (
+                          <span className={BADGE_PARTENAIRE}>
+                            <Handshake className="w-3 h-3" /> Partenaire
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-slate-500">{l.user?.telephone || l.user?.email}</div>
                     </td>
                     <td className="px-3 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">{l.user?.codeParrainage}</td>
                     <td className="px-3 py-3 text-right font-black text-slate-900 dark:text-white">{formaterNombre(l.filleulsValides)}</td>
                     <td className="px-3 py-3 text-right text-slate-500">{formaterNombre(l.filleulsEnAttente)}</td>
-                    <td className="px-5 py-3 text-right text-slate-500">{l.recompenses}</td>
+                    <td className="px-5 py-3 text-right font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">{formaterFcfa(l.solde)}</td>
                   </tr>
                 ))}
               </tbody>

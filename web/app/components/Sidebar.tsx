@@ -8,7 +8,7 @@ import { useSession, signOut } from "@/app/lib/auth-client";
 import { canAccessRoute } from "@/app/lib/permissions";
 import {
   affiliationApi,
-  EVENEMENT_RECOMPENSES,
+  EVENEMENT_RETRAITS,
   EVENEMENT_SIGNALEMENTS,
   signalementsApi,
 } from "@/app/lib/api";
@@ -329,24 +329,24 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     };
   }, [peutModerer, pathname]);
 
-  // Pastille « cadeaux de parrainage à remettre » (mêmes rôles que la remise).
-  const peutRemettre = ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"].includes(userRole.toUpperCase());
-  const [nbCadeaux, setNbCadeaux] = useState(0);
+  // Pastille « retraits de parrainage à payer » (mêmes rôles que le paiement).
+  const peutPayerRetraits = ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"].includes(userRole.toUpperCase());
+  const [nbRetraits, setNbRetraits] = useState(0);
   useEffect(() => {
-    if (!peutRemettre) return;
+    if (!peutPayerRetraits) return;
     const charger = () =>
       affiliationApi
-        .compteurRecompenses()
-        .then((r) => setNbCadeaux(r.enAttente))
+        .compteurRetraits()
+        .then((r) => setNbRetraits(r.enAttente))
         .catch(() => {});
     charger();
     const arreter = rafraichirSiVisible(charger);
-    window.addEventListener(EVENEMENT_RECOMPENSES, charger);
+    window.addEventListener(EVENEMENT_RETRAITS, charger);
     return () => {
       arreter();
-      window.removeEventListener(EVENEMENT_RECOMPENSES, charger);
+      window.removeEventListener(EVENEMENT_RETRAITS, charger);
     };
-  }, [peutRemettre, pathname]);
+  }, [peutPayerRetraits, pathname]);
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -384,9 +384,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               >
                 {item.icon}
                 <span>{item.label}</span>
-                {item.href === "/dashboard/affiliation" && nbCadeaux > 0 && (
+                {item.href === "/dashboard/affiliation" && nbRetraits > 0 && (
                   <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-amber-500 text-white text-[11px] font-bold flex items-center justify-center">
-                    {nbCadeaux > 99 ? "99+" : nbCadeaux}
+                    {nbRetraits > 99 ? "99+" : nbRetraits}
                   </span>
                 )}
                 {item.href === "/dashboard/signalements" && nbSignalements > 0 && (

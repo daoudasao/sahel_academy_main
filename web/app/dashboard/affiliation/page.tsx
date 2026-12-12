@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, Gift, Layers, Share2 } from "lucide-react";
+import { BarChart3, Banknote, Handshake, Settings2, Share2 } from "lucide-react";
 import { useSession } from "@/app/lib/auth-client";
-import { affiliationApi, EVENEMENT_RECOMPENSES } from "@/app/lib/api";
+import { affiliationApi, EVENEMENT_RETRAITS } from "@/app/lib/api";
 import InfoBanner from "@/app/components/InfoBanner";
 import DetailParrain from "@/app/components/affiliation/DetailParrain";
 import {
@@ -13,43 +13,46 @@ import {
   DialogTitle,
 } from "@/app/components/ui/dialog";
 import OngletStats from "./OngletStats";
-import OngletRecompenses from "./OngletRecompenses";
-import OngletPaliers from "./OngletPaliers";
+import OngletRetraits from "./OngletRetraits";
+import OngletPartenaires from "./OngletPartenaires";
+import OngletReglages from "./OngletReglages";
 
-type Onglet = "stats" | "recompenses" | "paliers";
+type Onglet = "stats" | "retraits" | "partenaires" | "reglages";
 
 // Alignés sur affiliation.controller.ts (backend).
 const ROLES_GESTION = ["CHEF_CENTRE", "SUPER_ADMIN", "STAFF"];
-const ROLES_PALIERS = ["CHEF_CENTRE", "SUPER_ADMIN"];
+// Réglages = Paramètres globaux (PATCH /parametres réservé au chef de centre).
+const ROLES_REGLAGES = ["CHEF_CENTRE", "SUPER_ADMIN"];
 
 export default function AffiliationPage() {
   const { data: session } = useSession();
   const role = ((session?.user as { role?: string } | undefined)?.role ?? "").toUpperCase();
   const peutGerer = ROLES_GESTION.includes(role);
-  const peutModifierPaliers = ROLES_PALIERS.includes(role);
+  const peutModifierReglages = ROLES_REGLAGES.includes(role);
 
   const [onglet, setOnglet] = useState<Onglet>("stats");
   const [parrain, setParrain] = useState<{ id: string; nom: string } | null>(null);
-  const [aRemettre, setARemettre] = useState(0);
+  const [aPayer, setAPayer] = useState(0);
 
   useEffect(() => {
     if (!peutGerer) return;
     const charger = () =>
       affiliationApi
-        .compteurRecompenses()
-        .then((r) => setARemettre(r.enAttente))
+        .compteurRetraits()
+        .then((r) => setAPayer(r.enAttente))
         .catch(() => {});
     charger();
-    window.addEventListener(EVENEMENT_RECOMPENSES, charger);
-    return () => window.removeEventListener(EVENEMENT_RECOMPENSES, charger);
+    window.addEventListener(EVENEMENT_RETRAITS, charger);
+    return () => window.removeEventListener(EVENEMENT_RETRAITS, charger);
   }, [peutGerer]);
 
   const ouvrirParrain = (id: string, nom: string) => setParrain({ id, nom });
 
-  const onglets: { id: Onglet; label: string; icone: typeof Gift; visible: boolean; pastille?: number }[] = [
+  const onglets: { id: Onglet; label: string; icone: typeof Banknote; visible: boolean; pastille?: number }[] = [
     { id: "stats", label: "Statistiques", icone: BarChart3, visible: true },
-    { id: "recompenses", label: "Cadeaux", icone: Gift, visible: peutGerer, pastille: aRemettre },
-    { id: "paliers", label: "Paliers", icone: Layers, visible: true },
+    { id: "retraits", label: "Retraits", icone: Banknote, visible: peutGerer, pastille: aPayer },
+    { id: "partenaires", label: "Partenaires", icone: Handshake, visible: true },
+    { id: "reglages", label: "Réglages", icone: Settings2, visible: true },
   ];
 
   return (
@@ -62,7 +65,7 @@ export default function AffiliationPage() {
           <div>
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">Parrainage</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Liens d&apos;invitation partagés par les utilisateurs, paliers et cadeaux.
+              Liens d&apos;invitation, cagnottes, retraits à l&apos;agence et partenaires officiels.
             </p>
           </div>
         </div>
@@ -93,19 +96,20 @@ export default function AffiliationPage() {
 
       {onglet === "stats" && (
         <InfoBanner title="Comment ça marche">
-          Chaque utilisateur a un code et un lien d&apos;invitation dans l&apos;application. Un filleul compte
-          dès que son profil est complet (téléphone renseigné). Quand un parrain atteint un palier, il
-          reçoit une notification et le cadeau apparaît dans l&apos;onglet « Cadeaux » : remettez-le puis
-          confirmez la remise. Les paliers se cumulent. En cas de faux comptes, ouvrez le parrain et
-          écartez les filleuls suspects.
+          Chaque utilisateur a un code et un lien d&apos;invitation dans l&apos;application. Chaque personne
+          invitée rapporte un petit gain à sa cagnotte dès que son profil est complet (téléphone
+          renseigné). Au seuil de retrait, l&apos;utilisateur demande son retrait dans l&apos;app : il apparaît
+          dans « Retraits » ; payez-le à l&apos;agence puis confirmez. Son premier retrait payé fait de lui
+          un partenaire officiel : il touche alors une commission à chaque inscription d&apos;un filleul à
+          une formation. En cas de faux comptes, ouvrez le parrain et écartez les filleuls suspects :
+          leurs gains sont retirés de sa cagnotte.
         </InfoBanner>
       )}
 
       {onglet === "stats" && <OngletStats onOuvrirParrain={ouvrirParrain} />}
-      {onglet === "recompenses" && peutGerer && (
-        <OngletRecompenses peutGerer={peutGerer} onOuvrirParrain={ouvrirParrain} />
-      )}
-      {onglet === "paliers" && <OngletPaliers peutModifier={peutModifierPaliers} />}
+      {onglet === "retraits" && peutGerer && <OngletRetraits onOuvrirParrain={ouvrirParrain} />}
+      {onglet === "partenaires" && <OngletPartenaires onOuvrirParrain={ouvrirParrain} />}
+      {onglet === "reglages" && <OngletReglages peutModifier={peutModifierReglages} />}
 
       <Dialog open={!!parrain} onOpenChange={(o) => !o && setParrain(null)}>
         <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">

@@ -24,23 +24,29 @@ export const formaterDate = (iso?: string | null) =>
 
 export const formaterNombre = (n: number) => n.toLocaleString("fr-FR");
 
-export const LIBELLES_TYPE_RECOMPENSE = {
-  FORMATION_GRATUITE: "Formation gratuite",
-  REDUCTION: "Réduction",
-  AUTRE: "Autre cadeau",
+/** « 5 000 F » */
+export const formaterFcfa = (n: number) => `${n.toLocaleString("fr-FR")} F`;
+
+export const LIBELLES_TYPE_MOUVEMENT = {
+  INVITATION: "Invitation",
+  COMMISSION: "Commission",
+  RETRAIT: "Retrait",
 } as const;
 
-export const LIBELLES_STATUT_RECOMPENSE = {
-  DEBLOQUEE: "À remettre",
-  REMISE: "Remis",
-  REFUSEE: "Refusé",
+export const LIBELLES_STATUT_RETRAIT = {
+  EN_ATTENTE: "À payer",
+  PAYE: "Payé",
+  REFUSE: "Refusé",
 } as const;
 
-export const COULEURS_STATUT_RECOMPENSE = {
-  DEBLOQUEE: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400",
-  REMISE: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
-  REFUSEE: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+export const COULEURS_STATUT_RETRAIT = {
+  EN_ATTENTE: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400",
+  PAYE: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
+  REFUSE: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
 } as const;
+
+export const BADGE_PARTENAIRE =
+  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300";
 
 export const LIBELLES_STATUT_FILLEUL = {
   EN_ATTENTE: "Profil incomplet",

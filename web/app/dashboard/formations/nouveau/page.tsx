@@ -25,6 +25,7 @@ import {
   ImageIcon,
   X,
   Percent,
+  Handshake,
 } from "lucide-react";
 import { ChoixNiveaux } from "@/app/components/Niveaux";
 
@@ -41,6 +42,7 @@ export default function NouvelleFormationPage() {
     prixInscription: "",
     prixMensualite: "",
     pourcentageFormateur: "30",
+    commissionPartenaire: "",
     dureeMois: "",
     niveau: "Débutant",
   });
@@ -100,6 +102,8 @@ export default function NouvelleFormationPage() {
         prixInscription: Number(form.prixInscription) || 0,
         prixMensualite: Number(form.prixMensualite) || 0,
         pourcentageFormateur: Number(form.pourcentageFormateur) || 30,
+        commissionPartenaire:
+          form.commissionPartenaire.trim() === "" ? null : Math.max(0, Math.round(Number(form.commissionPartenaire)) || 0),
         dureeMois: Number(form.dureeMois) || 1,
         niveau: form.niveau,
         estBourse: false,
@@ -371,6 +375,25 @@ export default function NouvelleFormationPage() {
                 required
                 min="0"
               />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <Handshake className="w-4 h-4 text-indigo-600" />
+                Commission partenaire (F CFA)
+              </label>
+              <input
+                className="w-full h-12 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0a2d26] transition-all"
+                type="number"
+                value={form.commissionPartenaire}
+                onChange={(e) => handleChange("commissionPartenaire", e.target.value)}
+                min="0"
+                step="1"
+                placeholder="Montant par défaut"
+              />
+              <p className="text-[11px] text-slate-500 font-medium">
+                Gagnée par un partenaire de parrainage quand son filleul s&apos;inscrit. Vide = montant des réglages du parrainage.
+              </p>
             </div>
 
             <div className="space-y-2">
